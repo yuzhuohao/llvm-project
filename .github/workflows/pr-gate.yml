@@ -67,11 +67,11 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
 
   # ─────────────────────────────────────────────────────────
-  # Job 2: build-and-lit（核心：整链构建 + 工具链自检 + llvm-lit 零新增失败）
-  # 脚本主体：.github/ci/build_toolchain_and_lit.sh（对应 RUNBOOK.md §1/§2）
+  # Job 2A: build-toolchain（整链构建 + 工具链自检；不含 lit）
+  # 脚本主体：.github/ci/build_toolchain.sh（对应 RUNBOOK.md §1）
   # ─────────────────────────────────────────────────────────
-  build-and-lit:
-    name: build-and-lit
+  build-toolchain:
+    name: build-toolchain
     needs: pre-check
     runs-on: ${{ fromJSON(vars.RUNNER_BUILD || '"ubuntu-22.04"') }}
     timeout-minutes: 300
@@ -98,8 +98,13 @@ jobs:
           key: ccache-linux-${{ env.TRACK }}-${{ github.sha }}
           restore-keys: |
             ccache-linux-${{ env.TRACK }}-
-      - name: build toolchain + self-check + llvm-lit gate
-        run: bash .github/ci/build_toolchain_and_lit.sh
+      - name: build toolchain + self-check
+        run: bash .github/ci/build_toolchain.sh
+      - name: save ccache (consumed by llvm-lit job)
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/../ci-work/ccache
+          key: ccache-linux-${{ env.TRACK }}-${{ github.sha }}
       - name: upload gate artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,12 +115,57 @@ jobs:
           retention-days: 14
 
   # ─────────────────────────────────────────────────────────
+  # Job 2B: llvm-lit（编译器回归 + 既有失败基线比对，零新增失败）
+  # 脚本主体：.github/ci/run_lit.sh（对应 RUNBOOK.md §2）。
+  # lit 必须在 LLVM 构建树（~7G）上运行，构建树不走 Artifact 传递：
+  # 本 Job 恢复 2A 刚保存的 ccache，以相同布局重建构建树（命中缓存，仅重链接）。
+  # 依赖 2A 而非并行启动，正是为了保证 ccache 精确命中（否则 2B = 冷构建）。
+  # ─────────────────────────────────────────────────────────
+  llvm-lit:
+    name: llvm-lit
+    needs: [pre-check, build-toolchain]
+    runs-on: ${{ fromJSON(vars.RUNNER_BUILD || '"ubuntu-22.04"') }}
+    timeout-minutes: 120
+    env:
+      TRACK: ${{ needs.pre-check.outputs.track }}
+      TCB_BRANCH: ${{ needs.pre-check.outputs.tcb-branch }}
+      CLANG_TRIPLE: ${{ needs.pre-check.outputs.clang-triple }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ inputs.llvm_ref || github.event.pull_request.merge_commit_sha || (github.event_name == 'workflow_dispatch' && (inputs.track == '0.59' && '0.59' || 'dev-llvm15_56')) || github.ref }}
+      - name: free disk space (github-hosted only)
+        run: bash .github/ci/free_disk_space.sh
+      - name: install host build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ccache lld rsync
+      - name: restore ccache (exact hit on 2A's just-saved archive)
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../ci-work/ccache
+          key: ccache-linux-${{ env.TRACK }}-${{ github.sha }}
+          restore-keys: |
+            ccache-linux-${{ env.TRACK }}-
+      - name: rebuild LLVM build tree (ccache) + run llvm-lit gate
+        run: bash .github/ci/run_lit.sh
+      - name: upload lit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lit-report-${{ needs.pre-check.outputs.track }}
+          path: lit-artifacts/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ─────────────────────────────────────────────────────────
   # Job 3A: supernpubench-compile-gate（算子编译 + 关键指令编码断言）
   # 脚本主体：.github/ci/verify_supernpubench.sh（对应 RUNBOOK.md §3）
   # ─────────────────────────────────────────────────────────
   supernpubench-compile-gate:
     name: supernpubench-compile-gate
-    needs: [pre-check, build-and-lit]
+    needs: [pre-check, build-toolchain]
     runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-22.04"') }}
     timeout-minutes: 45
     env:
@@ -150,7 +200,7 @@ jobs:
   # ─────────────────────────────────────────────────────────
   asl-model-joint-gate:
     name: asl-model-joint-gate
-    needs: [pre-check, build-and-lit]
+    needs: [pre-check, build-toolchain]
     if: needs.pre-check.outputs.track == 'main'
     runs-on: ${{ fromJSON(vars.RUNNER_SIM_HW || '"ubuntu-22.04"') }}
     timeout-minutes: 30

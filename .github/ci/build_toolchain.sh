@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# 整链构建 + 工具链自检 + llvm-lit 回归（门禁 Job 2 主体）。
-# 对应 RUNBOOK.md §1/§2（main 线服务器实测基线），叠加门禁工程化要求：
-#   PR 注入防覆盖、跨仓同名分支联编、ccache、链接内存保护、lit 既有失败基线比对（零新增失败）。
+# 门禁 Job 2A：整链构建 + 工具链自检（不含 llvm-lit，lit 已拆至 run_lit.sh / Job 2B）。
+# 对应 RUNBOOK.md §1（main/0.59 线服务器实测基线），叠加门禁工程化要求：
+#   PR 注入防覆盖、跨仓同名分支联编、ccache、链接内存保护。
 # 环境依赖（由 pr-gate.yml 注入）：TRACK / TCB_BRANCH / WITH_TARGET / CLANG_TRIPLE。
 # 平台无关：GitHub-hosted 与自有服务器（容器/裸机）均可直接运行（计划 §六）。
+# ⚠️ 与 run_lit.sh 保持同构：WORK_ROOT/TCB 布局与 CMake 参数必须逐字节一致，
+#    否则 Job 2B 的 ccache 无法命中（其重建成本 = 冷构建）。
 set -euo pipefail
 
 fail() { printf '::error::%s\n' "$*"; exit 1; }
@@ -23,7 +25,6 @@ mkdir -p "$WORK_ROOT"
 export GIT_LFS_SKIP_SMUDGE=1
 
 # ── ccache 环境（计划 §三 风险3）──
-# GitHub-hosted：CCACHE_DIR 由 actions/cache 托管；自有服务器：可经环境变量指向本地 NVMe 挂载盘。
 export CCACHE_DIR="${CCACHE_DIR:-$WORK_ROOT/ccache}"
 export CCACHE_COMPRESS=true
 export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-4G}"
@@ -31,7 +32,7 @@ export CCACHE_BASEDIR="$WORK_ROOT"
 mkdir -p "$CCACHE_DIR"
 if [ -d /usr/lib/ccache ]; then export PATH="/usr/lib/ccache:$PATH"; fi
 
-# ── 自适应并发（计划 §六.3）：云端 4 核自动收敛，多核自有服务器满血 ──
+# ── 自适应并发（计划 §六.3）──
 JOBS="${CI_MAX_JOBS:-$(nproc)}"
 MEM_GB="$(free -g | awk '/^Mem:/{print $2}')"
 MEM_GB="${MEM_GB:-8}"
@@ -41,7 +42,6 @@ log "track=$TRACK  linx-toolchain-build=$TCB_BRANCH  jobs=$JOBS  link_jobs=$LINK
 # ── 证据收集（失败也由 workflow if:always() 上传）──
 GATE_DIR="$PR_SRC/gate-artifacts"
 TCB=""
-LIT_SUMMARY="$WORK_ROOT/lit-summary.txt"
 collect_evidence() {
   mkdir -p "$GATE_DIR"
   if [ -n "$TCB" ] && [ -f "$TCB/source-versions.txt" ]; then
@@ -49,9 +49,6 @@ collect_evidence() {
   fi
   if [ -n "$TCB" ] && [ -f "$TCB/build.log" ]; then
     tail -c 8000000 "$TCB/build.log" > "$GATE_DIR/build.log.tail"
-  fi
-  if [ -f "$LIT_SUMMARY" ]; then
-    cp -f "$LIT_SUMMARY" "$GATE_DIR/lit-summary.txt"
   fi
   return 0
 }
@@ -70,12 +67,14 @@ git clone --depth 1 -b "$TCB_CLONE_REF" "$TCB_URL" "$TCB"
 cd "$TCB"
 
 # ── ② init-src + PR 注入：预置硬链拷贝 → 自愈回退 → SHA 硬校验 ──
-# 防止 make init-src 将已就位的 src/llvm-project 重置回远端基线（计划 §二.1）；
-# cp -al 硬链拷贝近零磁盘成本，避免重复克隆远端 3GB+ 源码。
 seed_pr_tree() {
   rm -rf "$TCB/src/llvm-project"
   mkdir -p "$TCB/src"
-  cp -al "$PR_SRC" "$TCB/src/llvm-project"
+  # 硬链拷贝近零磁盘成本；跨文件系统（自有服务器挂载卷场景，计划 §六）时回退全量拷贝。
+  if ! cp -al "$PR_SRC" "$TCB/src/llvm-project" 2>/dev/null; then
+    log "硬链拷贝不可用（跨文件系统），回退全量拷贝"
+    cp -a "$PR_SRC" "$TCB/src/llvm-project"
+  fi
 }
 seed_pr_tree
 if ! make init-src; then
@@ -143,7 +142,10 @@ fi
 rdir="$("$COMPILER_DIR/clang" -print-resource-dir)"
 rev_file="$rdir/include/tileop-api/common/pto_tileop_api_revision.hpp"
 [ -f "$rev_file" ] || fail "resource-dir 缺少 TileOP revision 头：$rev_file"
-tileop_rev="$(awk '/^#define PTO_TILEOP_API_REVISION/{print $3}' "$rev_file" | head -1 | tr -d '"')"
+# 模式必须尾随空格锚定：头文件里还有同前缀的 include-guard
+# `#define PTO_TILEOP_API_REVISION_HPP`（$3 为空）与 `..._REVISION_IS_EXACT`，
+# 前缀匹配 + head -1 会取到空行（2026-12-03 本地拆分实测抓到的缺陷）。
+tileop_rev="$(awk '/^#define PTO_TILEOP_API_REVISION /{print $3}' "$rev_file" | head -1 | tr -d '"')"
 tileop_expected="$(awk '$1=="Linx-TileOP-API"{print $2}' source-versions.txt | head -1)"
 if [ -z "$tileop_rev" ] || [ -z "$tileop_expected" ]; then
   fail "TileOP revision 读取为空（安装树=$tileop_rev 源码=$tileop_expected）"
@@ -155,26 +157,8 @@ if [ "$tileop_rev" != "$tileop_expected" ] \
 fi
 log "工具链自检 4/4 通过（Target=$CLANG_TRIPLE，PTO_TILEOP_API_REVISION=$tileop_rev）"
 
-# ── ⑦ llvm-lit 编译器回归（RUNBOOK §2；判据=零新增失败，计划 §四）──
-LIT_BUILD="$TCB/build/build-llvm-musl"
-LIT="$LIT_BUILD/bin/llvm-lit"
-SRC="$TCB/src/llvm-project"
-[ -x "$LIT" ] || fail "未找到 llvm-lit：$LIT"
-TESTS=""
-for t in llvm/test/CodeGen/LinxV5 llvm/test/MC/LinxV5 lld/test/LinxV5 clang/test/LinxV5; do
-  if [ -d "$SRC/$t" ]; then TESTS="$TESTS $SRC/$t"; fi
-done
-[ -n "$TESTS" ] || fail "未找到任何 LinxV5 测试目录"
-rm -f "$LIT_SUMMARY"
-( cd "$LIT_BUILD" && ./bin/llvm-lit --threads "$JOBS" $TESTS ) > "$LIT_SUMMARY" 2>&1 || true
-tail -n 60 "$LIT_SUMMARY"
-mkdir -p "$GATE_DIR"
-python3 "$PR_SRC/.github/ci/check_lit_failures.py" \
-  --summary "$LIT_SUMMARY" \
-  --xfail "$PR_SRC/.github/ci/lit-xfail-${TRACK}.txt" 2>&1 | tee "$GATE_DIR/lit-gate-report.txt"
-
-# ── ⑧ 归档 Artifact（Job 3A/3B 下载即用，排障留证）──
+# ── ⑦ 归档 Artifact（Job 3A/3B 下载即用，排障留证）──
 mkdir -p "$GATE_DIR"
 cp -f "$TAR" "$GATE_DIR/"
 collect_evidence
-log "门禁 Job 2 全部通过；产物见 gate-artifacts/（tar.gz + source-versions.txt + lit 报告）"
+log "门禁 Job 2A（build-toolchain）全部通过；产物见 gate-artifacts/（tar.gz + source-versions.txt + build.log.tail）"
