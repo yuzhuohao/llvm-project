@@ -386,3 +386,5 @@ void LinxV5PassConfig::addRightBeforeRegAlloc() {
   addPass(createLinxV5RegisterCanonicalizationPass());
   addPass(createLinxV5ScrubRegsPass());
 }
+
+int gate_format_probe(int   x){return   x;}
