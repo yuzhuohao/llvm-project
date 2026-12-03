@@ -1,0 +1,70 @@
+.github/workflows/pr-gate.yml
+  s_8609b86be5d19e::t_5f425b1ee6e6b3 117
+  s_8609b86be5d19e::t_dfc2eaaa9400bc 45,198
+  s_8609b86be5d19e::t_cbf0725d257503 84
+  s_8609b86be5d19e::t_977cac45fc2df4 49-50,57-71,95-97,103,108-109,124,152-155,160-161,168-169,199-201,206-207,241-243,248-249,262-263
+.github/ci/check_toolchain_artifact.sh
+  s_8609b86be5d19e::t_faaf7dbb07595d 1-9
+.github/ci/build_toolchain.sh
+  s_8609b86be5d19e::t_b03e3a06f9da2b 31
+  s_8609b86be5d19e::t_faaf7dbb07595d 91,180-183
+.github/ci/check_format.sh
+  s_8609b86be5d19e::t_287982442ba40e 39-40,42,44
+  s_8609b86be5d19e::t_faaf7dbb07595d 27-29
+  s_8609b86be5d19e::t_b03e3a06f9da2b 31-33
+.github/ci/verify_supernpubench.sh
+  s_8609b86be5d19e::t_270afc4b912cbe 13-17,19-26,102
+  s_8609b86be5d19e::t_b0b4f2c2ada775 5-12,27-29,31-39,41-47,51-68,71-76,81-84,88-92,94-96,98-101,103-106,108-110,112-119
+  s_8609b86be5d19e::t_8499e33c6d7dd0 77-80
+  s_8609b86be5d19e::t_4126758fef07f0 4,48-50,69-70
+  s_8609b86be5d19e::t_b03e3a06f9da2b 85-87
+.github/ci/check_lit_failures.py
+  s_8609b86be5d19e::t_cbf0725d257503 69
+  s_8609b86be5d19e::t_753716e7520520 17,53-68,70-101,104-105,107-109,115-122
+.github/ci/lit-xfail-0.59.txt
+  s_8609b86be5d19e::t_753716e7520520 10,141
+.github/ci/resolve_track.sh
+  s_8609b86be5d19e::t_251ff8507c6369 20,36,64
+.github/ci/run_lit.sh
+  s_8609b86be5d19e::t_8499e33c6d7dd0 9,30,117-118,120
+  s_8609b86be5d19e::t_287982442ba40e 17-19
+  s_8609b86be5d19e::t_e5f8430f979656 53-55,63,70-77,85,97,110-113,115-116,119,121-122,124-127,134-140,142-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.12",
+  "base_commit_sha": "f53d57caaa32c933aa4b160d93add36bf096d4eb",
+  "prompts": {},
+  "humans": {
+    "h_200440ad3e4793": {
+      "author": "yuzhuohao <yuzhuohao@h-partners.com>"
+    }
+  },
+  "sessions": {
+    "s_8609b86be5d19e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dc4396018ffevKnX5EeilpR4Fd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yuzhuohao <yuzhuohao@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.2-sol":{"additions":324,"deletions":184}},
+        "stats_total_additions": 324,
+        "stats_total_deletions": 184
+      }
+    },
+    "s_d22672cfd77298": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dc9ef59c1ffe1fSoSKPLdQvyAi",
+        "model": "GLM-5.3"
+      },
+      "human_author": "yuzhuohao <yuzhuohao@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"GLM-5.3":{"deletions":1}},
+        "stats_total_deletions": 1
+      }
+    }
+  }
+}
