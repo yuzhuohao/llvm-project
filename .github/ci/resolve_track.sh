@@ -25,9 +25,21 @@ case "$BASE_REF" in
   0.59)
     TRACK=0.59
     TCB_BRANCH=0.59
-    BENCH_REF=main        # TODO(TBD-2)：0.59 配套 Bench tag/SHA 待实测锁定
-    PTO_SPEC_SHA=         # TODO(TBD-2)：待 0.59 pto-lock.json 锁定后填入
-    NOTE_CHECK=strict
+    # 0.59 线 Bench 配套（2026-12-03 服务器实测锁定，TBD-2）：
+    #   Bench>=008123ef(11-12) 起 SSM 入口使用 .pto_pe_domain 汇编指示，
+    #   当前 0.59/main 两条编译器线均不支持（第三次跨仓配套漂移，同 main 线教训）。
+    #   ops-20261110 = 52182c787a236196a4bd94d3395833b04b71822f，实测：
+    #   tadd/reduce/motmul/topk 编译链接全过；fa 因 Bench 侧缺 linx_scalar_shareability
+    #   标注而编译失败（0.59 intra-ABI，Bench 上游尚未修复，见 verify_supernpubench.sh）。
+    BENCH_REF=ops-20261110
+    # 联合验证（TBD-2）：asl-model 上游仅有 0.58.7 语料锁（pto_commit 3d454919），
+    # 0.59 asl-model 语料尚未发布。现阶段沿用 0.58.7 冒烟语料（tile_tadd_stop_pc 为
+    # 纯 .byte 编码用例，不依赖编译器 ISA 版本），0.59 工具链实测 RESULT≡GOLDEN 通过。
+    PTO_SPEC_SHA=3d454919fb284e1cf07cab9ec00974cf17b87456
+    # strict 模式的两个前置（未满足前必须 bypass）：
+    #   1) PTO-ISA 发布 0.59 asl-model 语料（含 0.59 编码投影的用例与 lock）；
+    #   2) case 编译参数补 -mllvm -linxv5-emit-pto-isa-identity（0.59 note 发射开关，默认关）。
+    NOTE_CHECK=bypass
     ;;
   *)
     printf '::error::不支持的 PR 目标分支 "%s"（支持 dev-llvm15_56 / 0.59）\n' "$BASE_REF"
@@ -53,5 +65,5 @@ emit with-target "$WITH_TARGET"
 emit clang-triple "$CLANG_TRIPLE"
 
 if [ "$TRACK" = "0.59" ]; then
-  printf '::warning::0.59 线 SuperNPUBench 版本与 pto-spec lock 尚未实测锁定（门禁计划 §二 TBD 清单）\n'
+  printf '::warning::0.59 线联合验证沿用 0.58.7 冒烟语料（note-check bypass）；strict 模式待 PTO-ISA 发布 0.59 asl-model 语料后启用（见本文件 0.59 分支注释）。\n'
 fi
