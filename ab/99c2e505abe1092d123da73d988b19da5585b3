@@ -1,0 +1,28 @@
+llvm/lib/Target/LinxV5/LinxV5TargetMachine.cpp
+  s_8609b86be5d19e::t_852186ecfdd5e4 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.12",
+  "base_commit_sha": "ab99c2e505abe1092d123da73d988b19da5585b3",
+  "prompts": {},
+  "humans": {
+    "h_200440ad3e4793": {
+      "author": "yuzhuohao <yuzhuohao@h-partners.com>"
+    }
+  },
+  "sessions": {
+    "s_8609b86be5d19e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dc4396018ffevKnX5EeilpR4Fd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yuzhuohao <yuzhuohao@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.2-sol":{"additions":1}},
+        "stats_total_additions": 1
+      }
+    }
+  }
+}
