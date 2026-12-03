@@ -18,8 +18,10 @@ CLANG_TRIPLE="${CLANG_TRIPLE:-linx64v5-unknown-linux-musl}"
 TCB_URL="https://github.com/LinxISA/linx-toolchain-build.git"
 
 PR_SRC="${GITHUB_WORKSPACE:-$(pwd)}"
-PR_SHA="${PR_SHA:-${GITHUB_SHA:-}}"
-[ -n "$PR_SHA" ] || fail "无法确定被测 commit（PR_SHA / GITHUB_SHA 均为空）"
+# 被测 commit = 工作树实际检出的 HEAD（与 workflow checkout ref 自洽的唯一事实源；
+# 不用 GITHUB_SHA——与事件 payload merge_commit_sha 存在竞态，见 build_toolchain.sh 注）。
+PR_SHA="${PR_SHA:-$(git -C "$PR_SRC" rev-parse HEAD 2>/dev/null || true)}"
+[ -n "$PR_SHA" ] || fail "无法确定被测 commit（工作树 HEAD 解析失败）"
 WORK_ROOT="${CI_WORK_ROOT:-$PR_SRC/../ci-work}"
 mkdir -p "$WORK_ROOT"
 export GIT_LFS_SKIP_SMUDGE=1
