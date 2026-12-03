@@ -1,0 +1,28 @@
+llvm/test/CodeGen/LinxV5/gate-p0-lit-fail.ll
+  s_8609b86be5d19e::t_e770effe1aa20f 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.12",
+  "base_commit_sha": "3e52fcb3ea2a7c5959ddbe9cd8c2077cb280eab2",
+  "prompts": {},
+  "humans": {
+    "h_200440ad3e4793": {
+      "author": "yuzhuohao <yuzhuohao@h-partners.com>"
+    }
+  },
+  "sessions": {
+    "s_8609b86be5d19e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dc4396018ffevKnX5EeilpR4Fd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yuzhuohao <yuzhuohao@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.2-sol":{"additions":6}},
+        "stats_total_additions": 6
+      }
+    }
+  }
+}
