@@ -9,7 +9,7 @@ set -euo pipefail
 cd "${GITHUB_WORKSPACE:-$(pwd)}"
 fail() { printf '::error::%s\n' "$*"; exit 1; }
 
-GCF="llvm/tools/clang-format/git-clang-format"
+GCF="clang/tools/clang-format/git-clang-format"
 [ -f "$GCF" ] || fail "未找到 $GCF（仓内自带脚本缺失）"
 command -v clang-format >/dev/null 2>&1 || fail "clang-format 未安装"
 
