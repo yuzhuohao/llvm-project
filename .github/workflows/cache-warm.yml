@@ -1,0 +1,77 @@
+name: cache-warm
+
+# ccache 基线预热（性能优化的核心，对应门禁计划 §三 风险3 的缓存体系）：
+#   GitHub 缓存可见性规则 = PR 创建的缓存只对该 PR 可见，且全仓总配额 10G；
+#   PR 各自 save 4G 会互相挤兑逐出 → 每轮近乎冷启（实测 90 分钟）。
+#   由本 workflow 在 dev-llvm15_56（默认分支）上构建并保存 ccache：
+#   默认分支的缓存对所有 PR 可见 → PR 侧只 restore 不 save（见 pr-gate.yml），
+#   PR 构建从"每轮 60-90 分钟冷启"变为"10-20 分钟增量"。
+#   （上游 linx-toolchain-build 的 nightly cache-warm 同款思路。）
+# 触发：每日定时（UTC 18:40，避开上游 nightly 17:20）+ 手动 dispatch。
+# 手动预热（首次启用 / 换 Runner 镜像 / 大批量测试前）：
+#   Actions → cache-warm → Run workflow（track=main；0.59 需 fork 0.59 分支
+#   已合入 ci-gate-059-line 后再跑）。
+
+on:
+  schedule:
+    - cron: "40 18 * * *"
+  workflow_dispatch:
+    inputs:
+      track:
+        description: '构建线'
+        type: choice
+        options:
+          - main
+          - '0.59'
+        default: main
+
+concurrency:
+  group: cache-warm-${{ inputs.track || 'main' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: warm ccache (${{ inputs.track || 'main' }})
+    runs-on: ${{ fromJSON(vars.RUNNER_BUILD || '"ubuntu-22.04"') }}
+    timeout-minutes: 240
+    env:
+      TRACK: ${{ inputs.track || 'main' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          # main 线 warm 在 dev-llvm15_56（默认分支，其缓存全局可见）；
+          # 0.59 线 warm 在 0.59 分支（其缓存对该分支及其 PR 可见）。
+          ref: ${{ inputs.track == '0.59' && '0.59' || 'dev-llvm15_56' }}
+      - name: free disk space (github-hosted only)
+        run: bash .github/ci/free_disk_space.sh
+      - name: install host build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ccache lld autoconf m4 pkg-config rsync
+      - name: restore previous warm cache (incremental)
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../ci-work/ccache
+          key: ccache-linux-${{ env.TRACK }}-warm-${{ github.run_id }}
+          restore-keys: |
+            ccache-linux-${{ env.TRACK }}-
+      - name: warm build (toolchain self-check, no gate verdicts)
+        env:
+          # 与 resolve_track.sh 的映射保持一致（warm 只需构建参数，无 PR 路由）。
+          # 若 resolve_track.sh 调整配套分支，请同步此处。
+          TCB_BRANCH: ${{ inputs.track == '0.59' && '0.59' || 'main' }}
+          WITH_TARGET: linx64v5-linux-musl
+          CLANG_TRIPLE: linx64v5-unknown-linux-musl
+        run: bash .github/ci/build_toolchain.sh
+      - name: save warm cache (dated key, rolling by repo quota LRU)
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/../ci-work/ccache
+          key: ccache-linux-${{ env.TRACK }}-warm-${{ github.run_id }}
+      - name: report
+        run: |
+          echo "::notice::ccache warm 完成（track=${TRACK}）。PR 门禁将通过 restore-keys 前缀命中本缓存。"

@@ -18,8 +18,14 @@ CLANG_TRIPLE="${CLANG_TRIPLE:-linx64v5-unknown-linux-musl}"
 TCB_URL="https://github.com/LinxISA/linx-toolchain-build.git"
 
 PR_SRC="${GITHUB_WORKSPACE:-$(pwd)}"
-PR_SHA="${PR_SHA:-${GITHUB_SHA:-}}"
-[ -n "$PR_SHA" ] || fail "无法确定被测 commit（PR_SHA / GITHUB_SHA 均为空）"
+# 被测 commit = 工作树实际检出的 HEAD（与 workflow checkout ref 自洽的唯一事实源）。
+# 旧实现取 GITHUB_SHA 曾致误红：synchronize 事件里事件 payload 的
+# merge_commit_sha 与运行时 refs/pull/N/merge 有竞态（checkout 拿到陈旧值，
+# GITHUB_SHA 拿到新值，注入校验两源不一致即拦，2026-12-03 云端实测）。
+# workflow 侧已同步改为 PR 事件检出 github.ref（refs/pull/N/merge，恒为最新
+# merge commit），两处共同消除竞态；GITHUB_SHA 仅留痕比对不再作判据。
+PR_SHA="${PR_SHA:-$(git -C "$PR_SRC" rev-parse HEAD 2>/dev/null || true)}"
+[ -n "$PR_SHA" ] || fail "无法确定被测 commit（工作树 HEAD 解析失败）"
 WORK_ROOT="${CI_WORK_ROOT:-$PR_SRC/../ci-work}"
 mkdir -p "$WORK_ROOT"
 export GIT_LFS_SKIP_SMUDGE=1
@@ -65,6 +71,14 @@ TCB="$WORK_ROOT/toolchain-build"
 rm -rf "$TCB"
 git clone --depth 1 -b "$TCB_CLONE_REF" "$TCB_URL" "$TCB"
 cd "$TCB"
+
+# ── ①b 组件仓浅克隆（性能优化）：init-src.sh 默认全量克隆 5 仓（~4.5G，含
+#        linux 内核全历史）；门禁只需各分支头（版本快照走 rev-parse HEAD，
+#        同名分支联编走 --depth=1 fetch，均兼容浅克隆）。
+sed -i 's|git -C "${dir}" fetch --prune origin "${branch}"|git -C "${dir}" fetch --depth 1 --prune origin "${branch}"|' scripts/init-src.sh
+sed -i 's|git clone --branch "${branch}" --single-branch "${url}" "${dir}"|git clone --depth 1 --branch "${branch}" --single-branch "${url}" "${dir}"|' scripts/init-src.sh
+grep -q 'clone --depth 1 --branch' scripts/init-src.sh \
+  || fail "init-src.sh 浅克隆补丁未生效（上游命令格式变化？请核对 scripts/init-src.sh）"
 
 # ── ② init-src + PR 注入：预置硬链拷贝 → 自愈回退 → SHA 硬校验 ──
 seed_pr_tree() {
