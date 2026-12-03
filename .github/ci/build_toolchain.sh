@@ -72,6 +72,14 @@ rm -rf "$TCB"
 git clone --depth 1 -b "$TCB_CLONE_REF" "$TCB_URL" "$TCB"
 cd "$TCB"
 
+# ── ①b 组件仓浅克隆（性能优化）：init-src.sh 默认全量克隆 5 仓（~4.5G，含
+#        linux 内核全历史）；门禁只需各分支头（版本快照走 rev-parse HEAD，
+#        同名分支联编走 --depth=1 fetch，均兼容浅克隆）。
+sed -i 's|git -C "${dir}" fetch --prune origin "${branch}"|git -C "${dir}" fetch --depth 1 --prune origin "${branch}"|' scripts/init-src.sh
+sed -i 's|git clone --branch "${branch}" --single-branch "${url}" "${dir}"|git clone --depth 1 --branch "${branch}" --single-branch "${url}" "${dir}"|' scripts/init-src.sh
+grep -q 'clone --depth 1 --branch' scripts/init-src.sh \
+  || fail "init-src.sh 浅克隆补丁未生效（上游命令格式变化？请核对 scripts/init-src.sh）"
+
 # ── ② init-src + PR 注入：预置硬链拷贝 → 自愈回退 → SHA 硬校验 ──
 seed_pr_tree() {
   rm -rf "$TCB/src/llvm-project"
