@@ -7,8 +7,7 @@
 #       + Clang/LinxV5 64 项（SIMT 拒绝诊断"superscalar compiler"自 0.59 分支 7-31
 #       c38775c 引入，对应 clang 测试未同步更新——既有漂移，与构建环境无关）。
 # 判据：门禁只拦截“新增失败”（零新增）；名单中失败的消失只打 warning 提示更新本名单。
-# 已知边界：lit 的 "Unresolved" 状态（Clang :: LinxV5/elementwise-if-unsupported-ops.cpp）
-#       不出现在 Failed/XPASS 摘要块中，门禁对比器不感知；升级 lit 解析前需人工关注。
+# 服务器基线已有一项 UNRESOLVED，JSON 比对按完整用例名和状态识别。
 # 再生成（0.59 线刷新基线时）：
 #   python3 .github/ci/check_lit_failures.py \
 #     --summary <lit 完整输出> --xfail .github/ci/lit-xfail-0.59.txt --regen
@@ -139,3 +138,4 @@ MC/LinxV5/pto-tileop-macro-fa-fold.s
 MC/LinxV5/pto-tileop-macro-fold-coverage.s
 MC/LinxV5/pto-tileop-macro-replay.s
 MC/LinxV5/pto-tileop-macro-reuse.s
+UNRESOLVED	Clang :: LinxV5/elementwise-if-unsupported-ops.cpp

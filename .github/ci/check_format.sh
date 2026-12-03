@@ -23,22 +23,25 @@ if [ -n "${PR_BASE_SHA:-}" ] && [ "$PR_BASE_SHA" != "null" ]; then
     BASE="$PR_BASE_SHA"
   fi
 fi
-if [ -z "$BASE" ] && [ -n "${BASE_REF:-}" ] && [ "$BASE_REF" != "null" ]; then
-  if git fetch --depth=1 origin "${BASE_REF}" >/dev/null 2>&1; then
-    BASE="FETCH_HEAD"
-  fi
-fi
 if [ -z "$BASE" ]; then
+  if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] || [ -n "${PR_BASE_SHA:-}" ]; then
+    fail "无法取得本次 PR 的固定格式检查基准"
+  fi
   printf '::warning::无法定位格式检查基线（非 PR 触发），跳过格式检查\n'
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf '格式检查：手动运行未提供比较基准，已跳过。\n' >> "$GITHUB_STEP_SUMMARY"
+  fi
   exit 0
 fi
 echo "[format] baseline = $BASE"
 
 # ② 增量格式 diff（--style=file 读取仓根 .clang-format）
-out="$(python3 "$GCF" --diff --style=file "$BASE" 2>&1)" || true
+status=0
+out="$(python3 "$GCF" --diff --style=file "$BASE" -- 2>&1)" || status=$?
 printf '%s\n' "$out"
+if [ "$status" -gt 1 ]; then fail "git-clang-format 执行失败（退出码 $status）"; fi
 
-if printf '%s' "$out" | grep -qxF \
+if [ "$status" -eq 0 ] && printf '%s' "$out" | grep -qxF \
      -e 'no modified files to format' \
      -e 'clang-format did not modify any files'; then
   echo "[format] 通过（无需修改的增量代码）"

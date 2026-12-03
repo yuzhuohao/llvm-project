@@ -17,6 +17,7 @@ case "$BASE_REF" in
     TCB_BRANCH=main
     # Bench HEAD 自 2026-11 引入仅 0.59 线编译器支持的 builtin/汇编，main 线必须 pin（计划 §二 注1）
     BENCH_REF=ops-20261030
+    BENCH_SHA=92ecf231270dcfdbca975580d9644c7e68eb0ed6
     # 联合验证基线（计划 §二 注2）：main 线按 pto-lock.json pin 3d454919（arch 0.58.7）
     PTO_SPEC_SHA=3d454919fb284e1cf07cab9ec00974cf17b87456
     # main 线 clang 不发射 .note.pto.isa（0.59 线才支持），需旁路 note 身份检查
@@ -32,6 +33,7 @@ case "$BASE_REF" in
     #   tadd/reduce/motmul/topk 编译链接全过；fa 因 Bench 侧缺 linx_scalar_shareability
     #   标注而编译失败（0.59 intra-ABI，Bench 上游尚未修复，见 verify_supernpubench.sh）。
     BENCH_REF=ops-20261110
+    BENCH_SHA=52182c787a236196a4bd94d3395833b04b71822f
     # 联合验证（TBD-2）：asl-model 上游仅有 0.58.7 语料锁（pto_commit 3d454919），
     # 0.59 asl-model 语料尚未发布。现阶段沿用 0.58.7 冒烟语料（tile_tadd_stop_pc 为
     # 纯 .byte 编码用例，不依赖编译器 ISA 版本），0.59 工具链实测 RESULT≡GOLDEN 通过。
@@ -59,6 +61,7 @@ emit() {
 emit track "$TRACK"
 emit tcb-branch "$TCB_BRANCH"
 emit bench-ref "$BENCH_REF"
+emit bench-sha "$BENCH_SHA"
 emit pto-spec-sha "$PTO_SPEC_SHA"
 emit note-check "$NOTE_CHECK"
 emit with-target "$WITH_TARGET"

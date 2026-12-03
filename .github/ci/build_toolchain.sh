@@ -28,6 +28,7 @@ PR_SHA="${PR_SHA:-$(git -C "$PR_SRC" rev-parse HEAD 2>/dev/null || true)}"
 [ -n "$PR_SHA" ] || fail "无法确定被测 commit（工作树 HEAD 解析失败）"
 WORK_ROOT="${CI_WORK_ROOT:-$PR_SRC/../ci-work}"
 mkdir -p "$WORK_ROOT"
+WORK_ROOT="$(cd "$WORK_ROOT" && pwd)"
 export GIT_LFS_SKIP_SMUDGE=1
 
 # ── ccache 环境（计划 §三 风险3）──
@@ -87,6 +88,7 @@ seed_pr_tree() {
   # 硬链拷贝近零磁盘成本；跨文件系统（自有服务器挂载卷场景，计划 §六）时回退全量拷贝。
   if ! cp -al "$PR_SRC" "$TCB/src/llvm-project" 2>/dev/null; then
     log "硬链拷贝不可用（跨文件系统），回退全量拷贝"
+    rm -rf "$TCB/src/llvm-project"
     cp -a "$PR_SRC" "$TCB/src/llvm-project"
   fi
 }
@@ -175,4 +177,8 @@ log "工具链自检 4/4 通过（Target=$CLANG_TRIPLE，PTO_TILEOP_API_REVISION
 mkdir -p "$GATE_DIR"
 cp -f "$TAR" "$GATE_DIR/"
 collect_evidence
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  checksum=$(sha256sum "$TAR")
+  printf 'tcb-sha=%s\npackage-sha=%s\n' "$(git rev-parse HEAD)" "${checksum%% *}" >> "$GITHUB_OUTPUT"
+fi
 log "门禁 Job 2A（build-toolchain）全部通过；产物见 gate-artifacts/（tar.gz + source-versions.txt + build.log.tail）"

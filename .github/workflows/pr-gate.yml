@@ -42,16 +42,33 @@ jobs:
       track: ${{ steps.track.outputs.track }}
       tcb-branch: ${{ steps.track.outputs.tcb-branch }}
       bench-ref: ${{ steps.track.outputs.bench-ref }}
+      bench-sha: ${{ steps.track.outputs.bench-sha }}
       with-target: ${{ steps.track.outputs.with-target }}
       clang-triple: ${{ steps.track.outputs.clang-triple }}
       note-check: ${{ steps.track.outputs.note-check }}
+      source-sha: ${{ steps.source.outputs.sha }}
+      base-sha: ${{ steps.source.outputs.base }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
           # PR 事件：检出 merge commit（PR 合入目标分支后的真实状态）；
           # 手动触发：按输入 llvm_ref，或按 track 取对应分支头
-          ref: ${{ inputs.llvm_ref || (github.event_name == 'workflow_dispatch' && (inputs.track == '0.59' && '0.59' || 'dev-llvm15_56')) || github.ref }}
+          ref: ${{ inputs.llvm_ref || (github.event_name == 'workflow_dispatch' && (inputs.track == '0.59' && '0.59' || 'dev-llvm15_56')) || github.sha }}
+          persist-credentials: false
+      - name: verify source identity
+        id: source
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            [[ "$sha" == "$GITHUB_SHA" ]]
+            parents=$(git cat-file -p HEAD | sed -n '/^$/q; s/^parent //p')
+            [[ "$parents" == "$EVENT_BASE"$'\n'"$EVENT_HEAD" ]]
+          fi
+          printf 'sha=%s\nbase=%s\n' "$sha" "$EVENT_BASE" >> "$GITHUB_OUTPUT"
       - name: resolve track
         id: track
         env:
@@ -64,8 +81,7 @@ jobs:
       - name: incremental clang-format check
         run: bash .github/ci/check_format.sh
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ steps.source.outputs.base }}
 
   # ─────────────────────────────────────────────────────────
   # Job 2A: build-toolchain（整链构建 + 工具链自检；不含 lit）
@@ -76,16 +92,21 @@ jobs:
     needs: pre-check
     runs-on: ${{ fromJSON(vars.RUNNER_BUILD || '"ubuntu-22.04"') }}
     timeout-minutes: 300
+    outputs:
+      tcb-sha: ${{ steps.build.outputs.tcb-sha }}
+      package-sha: ${{ steps.build.outputs.package-sha }}
     env:
       TRACK: ${{ needs.pre-check.outputs.track }}
       TCB_BRANCH: ${{ needs.pre-check.outputs.tcb-branch }}
       WITH_TARGET: ${{ needs.pre-check.outputs.with-target }}
       CLANG_TRIPLE: ${{ needs.pre-check.outputs.clang-triple }}
+      PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ inputs.llvm_ref || (github.event_name == 'workflow_dispatch' && (inputs.track == '0.59' && '0.59' || 'dev-llvm15_56')) || github.ref }}
+          ref: ${{ needs.pre-check.outputs.source-sha }}
+          persist-credentials: false
       - name: free disk space (github-hosted only)
         run: bash .github/ci/free_disk_space.sh
       - name: install host build deps
@@ -93,13 +114,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build ccache lld autoconf m4 pkg-config rsync
       - name: restore ccache (nightly cache-warm baseline; PRs do not save)
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/../ci-work/ccache
           key: ccache-linux-${{ env.TRACK }}-${{ github.sha }}
           restore-keys: |
             ccache-linux-${{ env.TRACK }}-
       - name: build toolchain + self-check
+        id: build
         run: bash .github/ci/build_toolchain.sh
       - name: upload gate artifacts
         if: always()
@@ -127,19 +149,24 @@ jobs:
       TRACK: ${{ needs.pre-check.outputs.track }}
       TCB_BRANCH: ${{ needs.pre-check.outputs.tcb-branch }}
       CLANG_TRIPLE: ${{ needs.pre-check.outputs.clang-triple }}
+      WITH_TARGET: ${{ needs.pre-check.outputs.with-target }}
+      PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
+      PR_BASE_SHA: ${{ needs.pre-check.outputs.base-sha }}
+      TCB_SHA: ${{ needs.build-toolchain.outputs.tcb-sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ inputs.llvm_ref || (github.event_name == 'workflow_dispatch' && (inputs.track == '0.59' && '0.59' || 'dev-llvm15_56')) || github.ref }}
+          ref: ${{ needs.pre-check.outputs.source-sha }}
+          persist-credentials: false
       - name: free disk space (github-hosted only)
         run: bash .github/ci/free_disk_space.sh
       - name: install host build deps
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build ccache lld rsync
-      - name: restore ccache (exact hit on 2A's just-saved archive)
-        uses: actions/cache@v4
+      - name: restore baseline ccache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/../ci-work/ccache
           key: ccache-linux-${{ env.TRACK }}-${{ github.sha }}
@@ -168,10 +195,16 @@ jobs:
     env:
       TRACK: ${{ needs.pre-check.outputs.track }}
       BENCH_REF: ${{ needs.pre-check.outputs.bench-ref }}
+      EXPECTED_BENCH_SHA: ${{ needs.pre-check.outputs.bench-sha }}
+      PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
+      TCB_SHA: ${{ needs.build-toolchain.outputs.tcb-sha }}
+      PACKAGE_SHA: ${{ needs.build-toolchain.outputs.package-sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          ref: ${{ needs.pre-check.outputs.source-sha }}
+          persist-credentials: false
       - name: download toolchain
         uses: actions/download-artifact@v4
         with:
@@ -205,10 +238,15 @@ jobs:
     container: ${{ vars.CI_IMAGE || 'ghcr.io/linxisa/llvm-ci:latest' }}
     env:
       TRACK: ${{ needs.pre-check.outputs.track }}
+      PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
+      TCB_SHA: ${{ needs.build-toolchain.outputs.tcb-sha }}
+      PACKAGE_SHA: ${{ needs.build-toolchain.outputs.package-sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          ref: ${{ needs.pre-check.outputs.source-sha }}
+          persist-credentials: false
       - name: download toolchain
         uses: actions/download-artifact@v4
         with:
@@ -221,7 +259,8 @@ jobs:
       - name: unpack toolchain
         run: |
           mkdir -p "$HOME/toolchain"
-          tar -xzf "$(find toolchain-dl -name '*.tar.gz' -print -quit)" -C "$HOME/toolchain"
+          bash .github/ci/check_toolchain_artifact.sh toolchain-dl
+          tar -xzf toolchain-dl/linx_blockisa_llvm_musl.tar.gz -C "$HOME/toolchain"
           ls "$HOME/toolchain"
       - name: run asl-model joint verification (tile_tadd_stop_pc)
         run: |
