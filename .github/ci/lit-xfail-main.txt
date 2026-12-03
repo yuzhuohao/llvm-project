@@ -1,0 +1,47 @@
+# main 线（dev-llvm15_56）llvm-lit 既有失败基线 —— 42 项
+# 来源：服务器手动基线 evidence/lit-summary.txt（2026-12-01，dev-llvm15_56 HEAD，
+#       Passed 367 / Expectedly Failed 1 / Failed 42，FileCheck 期望漂移，与机器无关）。
+# 判据：门禁只拦截“新增失败”（零新增）；名单中失败的消失只打 warning 提示更新本名单。
+# 格式：lit 摘要中的测试路径（去掉 "LLVM :: " 前缀）。
+CodeGen/LinxV5/Block-C/Constant-reg-opt.ll
+CodeGen/LinxV5/Block-C/Cus-Template.ll
+CodeGen/LinxV5/Block-C/Long_vector_datatype.ll
+CodeGen/LinxV5/Block-C/LoopRegExtension.c
+CodeGen/LinxV5/Block-C/RIORegExtension.c
+CodeGen/LinxV5/Block-C/TemplateBlock.ll
+CodeGen/LinxV5/Block-C/blk_acccvt.ll
+CodeGen/LinxV5/Block-C/branch.ll
+CodeGen/LinxV5/Block-C/matmul.ll
+CodeGen/LinxV5/Block-C/mul_error.c
+CodeGen/LinxV5/Block-C/simt-break-continue.ll
+CodeGen/LinxV5/Block-C/simt-forced-then-spill.ll
+CodeGen/LinxV5/Block-C/simt-if-break-mask-restore.ll
+CodeGen/LinxV5/Block-C/simt-merge-cf-psel-order.ll
+CodeGen/LinxV5/Block-C/simt-spill-placement-boundary.ll
+CodeGen/LinxV5/Block-C/simt-spill-save-restore-p.ll
+CodeGen/LinxV5/Block-C/simt_spill_reload.ll
+CodeGen/LinxV5/Block-C/single-edge.ll
+CodeGen/LinxV5/Block-C/stack-tload-tstore.ll
+CodeGen/LinxV5/SIMTISel/intrinsic.ll
+CodeGen/LinxV5/SIMTISel/regclass.ll
+CodeGen/LinxV5/element-predication-freeze.ll
+CodeGen/LinxV5/element-predication-typed-view.ll
+CodeGen/LinxV5/element-tile-f32-complements.ll
+CodeGen/LinxV5/elementwise-funnel-shift-typed.ll
+CodeGen/LinxV5/elementwise-mask-cube-matmul.ll
+CodeGen/LinxV5/elementwise-mask-tadd.ll
+CodeGen/LinxV5/elementwise-mask-tsub.ll
+CodeGen/LinxV5/issue-60-treg-liveout-sync-conflict.ll
+CodeGen/LinxV5/reuse.ll
+CodeGen/LinxV5/tile-copy-descriptor-invalid.ll
+CodeGen/LinxV5/tile-spill-raw-full-lowering.mir
+CodeGen/LinxV5/v5-matmul-local-tile-result.ll
+CodeGen/LinxV5/v5-matmul-tilesize-encode.ll
+CodeGen/LinxV5/v5-matrix-postprocess.ll
+CodeGen/LinxV5/v5-omit-redundant-fallthrough-bstart.ll
+CodeGen/LinxV5/v5-shared-gmov.ll
+CodeGen/LinxV5/v5-tsort-inline-asm.ll
+MC/LinxV5/CUBE_Mamulb-asm-operands.s
+MC/LinxV5/MTC_Tloadstore-asm-operands.s
+MC/LinxV5/mcall_pseudo-asm-operands.s
+MC/LinxV5/vcall_pseudo-asm-operands.s
