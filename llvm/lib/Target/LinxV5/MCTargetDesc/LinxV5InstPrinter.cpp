@@ -1147,7 +1147,7 @@ void LinxV5InstPrinter::printTileOPCUBE(const MCInst *MI, unsigned OpNo,
 }
 
 static const std::unordered_map<unsigned, const char *> TileOpMap = {
-    {0b00000, "TADD"},
+    {0b00000, "TADZ"},
     {0b00001, "TSUB"},
     {0b00010, "TMUL"},
     {0b00011, "TDIV"},
