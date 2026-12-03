@@ -1,0 +1,5 @@
+# 0.59 线 llvm-lit 既有失败基线 —— 待实测对账（门禁计划 §五 阶段0 遗留项）。
+# 生成方式：在 0.59 线按 RUNBOOK.md §2 构建并运行 llvm-lit 后执行：
+#   python3 .github/ci/check_lit_failures.py \
+#     --summary <lit 完整输出> --xfail .github/ci/lit-xfail-0.59.txt --regen
+# 然后把生成的名单提交回仓库（本文件当前为空 = 0.59 线上任何失败都会被拦截）。
