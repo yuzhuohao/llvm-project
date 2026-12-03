@@ -44,6 +44,7 @@ jobs:
       bench-ref: ${{ steps.track.outputs.bench-ref }}
       with-target: ${{ steps.track.outputs.with-target }}
       clang-triple: ${{ steps.track.outputs.clang-triple }}
+      note-check: ${{ steps.track.outputs.note-check }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -146,12 +147,13 @@ jobs:
   # ─────────────────────────────────────────────────────────
   # Job 3B: asl-model-joint-gate（编译器/ASL 模型联合验证，预置镜像内运行）
   # 脚本主体：.github/ci/run_asl_joint_verify.py（对应 RUNBOOK.md §4/§5）
-  # 注：0.59 线 pto-spec lock 待锁定（计划 §二），锁定前仅 main 线执行本门禁
+  # 注：双线均执行。联合验证现阶段统一用 0.58.7 冒烟语料（tile_tadd_stop_pc 为纯
+  # .byte 编码用例，不依赖编译器 ISA 版本；两线工具链均实测 RESULT≡GOLDEN）。
+  # 0.59 的 strict note 检查待 PTO-ISA 发布 0.59 asl-model 语料后启用（resolve_track.sh）。
   # ─────────────────────────────────────────────────────────
   asl-model-joint-gate:
     name: asl-model-joint-gate
     needs: [pre-check, build-and-lit]
-    if: needs.pre-check.outputs.track == 'main'
     runs-on: ${{ fromJSON(vars.RUNNER_SIM_HW || '"ubuntu-22.04"') }}
     timeout-minutes: 30
     container: ${{ vars.CI_IMAGE || 'ghcr.io/linxisa/llvm-ci:latest' }}
@@ -183,6 +185,7 @@ jobs:
             --aslref "$ASLREF" \
             --pto-spec-asl "$PTO_SPEC_MAIN" \
             --track "$TRACK" \
+            --check-note "${{ needs.pre-check.outputs.note-check }}" \
             --source-versions toolchain-dl/source-versions.txt \
             --output "$GITHUB_WORKSPACE/joint-verify-output"
       - name: upload joint-verify evidence
