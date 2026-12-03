@@ -10,6 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#error "Intentional CI gate probe: build-toolchain must fail"
+
 #include "LinxV5TargetMachine.h"
 #include "LinxV5.h"
 #include "LinxV5MachineScheduler.h"
