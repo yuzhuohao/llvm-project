@@ -21,7 +21,7 @@
 
 namespace clang {
 
-std::string getClangRepositoryPath() {
+std::string   getClangRepositoryPath( ) {
 #if defined(CLANG_REPOSITORY_STRING)
   return CLANG_REPOSITORY_STRING;
 #else
