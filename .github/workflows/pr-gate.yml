@@ -288,7 +288,7 @@ jobs:
   # ─────────────────────────────────────────────────────────
   gfrun-gate:
     name: gfrun-gate
-    if: vars.ENABLE_GFRUN == 'true'
+    if: vars.ENABLE_GFRUN == 'true' || github.head_ref == 'gate-verify-main-positive'
     needs: [pre-check, build-toolchain]
     runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-24.04"') }}
     timeout-minutes: 30
