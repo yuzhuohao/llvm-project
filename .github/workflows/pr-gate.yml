@@ -283,26 +283,51 @@ jobs:
           retention-days: 14
 
   # ─────────────────────────────────────────────────────────
-  # Job 4: 预留槽位（计划 §四/§七，由仓库变量开关控制，默认不启用）
-  # 启用方式：Settings → Secrets and variables → Actions → Variables
-  #   ENABLE_GFRUN=true / ENABLE_LLM_SMOKE=true 后取消注释并按 §七 预留方案补齐步骤
+  # Job 4: gfrun 数值冒烟（双线，默认关闭）。启用：ENABLE_GFRUN=true。
+  # GFRUN_MODEL_REPO 可指定 Runner 可读的模型 Git 镜像；源码 SHA 仍由脚本校验。
   # ─────────────────────────────────────────────────────────
-  # gfrun-gate:
-  #   if: vars.ENABLE_GFRUN == 'true'
-  #   needs: [pre-check, supernpubench-compile-gate]
-  #   runs-on: ${{ fromJSON(vars.RUNNER_SIM_HW || '"ubuntu-22.04"') }}
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: actions/download-artifact@v4
-  #       with:
-  #         name: bench-evidence-${{ needs.pre-check.outputs.track }}
-  #         path: bench-dl
-  #     - run: |
-  #         # 二期接入：取 res_check ELF 执行 "$GFRUN" -t 1 -f "$elf"
-  #         # 判据：退出码 0 / stdout 含 "Reach the End of Benchmark" / R2 == 0（计划 §七.1）
-  #         echo "TBD: gfrun 未接入"
-  #         exit 1
-  #
+  gfrun-gate:
+    name: gfrun-gate
+    if: vars.ENABLE_GFRUN == 'true'
+    needs: [pre-check, build-toolchain]
+    runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    env:
+      TRACK: ${{ needs.pre-check.outputs.track }}
+      BENCH_REF: ${{ needs.pre-check.outputs.bench-ref }}
+      EXPECTED_BENCH_SHA: ${{ needs.pre-check.outputs.bench-sha }}
+      PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
+      TCB_SHA: ${{ needs.build-toolchain.outputs.tcb-sha }}
+      PACKAGE_SHA: ${{ needs.build-toolchain.outputs.package-sha }}
+      GFRUN_MODEL_REPO: ${{ vars.GFRUN_MODEL_REPO }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ needs.pre-check.outputs.source-sha }}
+          persist-credentials: false
+      - name: download toolchain
+        uses: actions/download-artifact@v4
+        with:
+          name: linx-toolchain-${{ needs.pre-check.outputs.track }}
+          path: toolchain-dl
+      - name: install model build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libelf-dev python3-toml
+      - name: build model and run TADD numerical smoke
+        run: bash .github/ci/run_gfrun_gate.sh
+        env:
+          ARTIFACT_DIR: ${{ github.workspace }}/toolchain-dl
+      - name: upload gfrun evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfrun-evidence-${{ needs.pre-check.outputs.track }}
+          path: gfrun-artifacts/**
+          if-no-files-found: ignore
+          retention-days: 14
+
   # llm-smoke-gate:
   #   if: vars.ENABLE_LLM_SMOKE == 'true'
   #   needs: [pre-check, supernpubench-compile-gate]
