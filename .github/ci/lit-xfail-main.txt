@@ -1,4 +1,4 @@
-# main 线（dev-llvm15_56）llvm-lit 既有失败基线 —— 84 项
+# main 线（dev-llvm15_56）llvm-lit 既有失败基线：84 项 FAIL + 1 项 UNRESOLVED
 # 更正（2026-12-03）：初版 42 项名单漏采了第 4 个套件 clang/test/LinxV5（该目录
 #       dev-llvm15_56 与 0.59 均存在，非 0.59 独有；初版基线采集时被 find 输出截断误导）。
 #       本次由 Job 2 拆分本地 E2E 实测（run_lit.sh 全 4 套件输出）--regen 修正。
@@ -6,10 +6,7 @@
 # 分布：llvm 三套件 42 项（FileCheck 期望漂移）+ clang/LinxV5 42 项
 #       （.cpp 端到端用例，如 CUBE descriptor capacity 等后端诊断，抽样实证为确定性既有漂移）。
 # 判据：门禁只拦截“新增失败”（零新增）；名单中失败的消失只打 warning 提示更新本名单。
-# 格式：lit 摘要中的测试路径（去掉 "LLVM :: " / "Clang :: " 前缀）。
-# 再生成（刷新基线时）：
-#   python3 .github/ci/check_lit_failures.py \
-#     --summary <lit 完整输出> --xfail .github/ci/lit-xfail-main.txt --regen
+# 格式：旧条目为 FAIL 的测试路径；显式条目为“状态<TAB>套件 :: 路径”。
 CodeGen/LinxV5/Block-C/Constant-reg-opt.ll
 CodeGen/LinxV5/Block-C/Cus-Template.ll
 CodeGen/LinxV5/Block-C/Long_vector_datatype.ll
@@ -94,3 +91,5 @@ MC/LinxV5/CUBE_Mamulb-asm-operands.s
 MC/LinxV5/MTC_Tloadstore-asm-operands.s
 MC/LinxV5/mcall_pseudo-asm-operands.s
 MC/LinxV5/vcall_pseudo-asm-operands.s
+# 临时放行：FileCheck 前缀 UNSUPPORTED 与 lit 指令同名；用例修复后移除此项。
+UNRESOLVED	Clang :: LinxV5/elementwise-if-unsupported-ops.cpp
