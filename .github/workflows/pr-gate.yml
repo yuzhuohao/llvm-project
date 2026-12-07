@@ -2,7 +2,7 @@ name: pr-gate
 
 # LinxISA/llvm-project PR 门禁（双构建线）——设计与验收标准见《门禁计划.md》
 # 触发：向 dev-llvm15_56 / 0.59 发起或更新 PR；或 workflow_dispatch 手动调参触发。
-# 配套版本映射：.github/ci/resolve_track.sh（计划 §二）
+# 配套版本配置：.github/ci/versions.json
 
 on:
   pull_request:
@@ -46,6 +46,11 @@ jobs:
       with-target: ${{ steps.track.outputs.with-target }}
       clang-triple: ${{ steps.track.outputs.clang-triple }}
       note-check: ${{ steps.track.outputs.note-check }}
+      asl-model-sha: ${{ steps.track.outputs.asl-model-sha }}
+      pto-spec-sha: ${{ steps.track.outputs.pto-spec-sha }}
+      aslref-sha: ${{ steps.track.outputs.aslref-sha }}
+      asl-architecture: ${{ steps.track.outputs.asl-architecture }}
+      ci-image: ${{ steps.track.outputs.ci-image }}
       source-sha: ${{ steps.source.outputs.sha }}
       base-sha: ${{ steps.source.outputs.base }}
     steps:
@@ -239,12 +244,15 @@ jobs:
       contents: read
       packages: read
     container:
-      image: ${{ vars.CI_IMAGE || (github.repository_owner == 'yuzhuohao' && 'ghcr.io/yuzhuohao/llvm-ci:latest' || 'ghcr.io/linxisa/llvm-ci:latest') }}
+      image: ${{ vars.CI_IMAGE || needs.pre-check.outputs.ci-image }}
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     env:
-      ASL_MODEL_SHA: 8dd7dcc48d3b9bd8785ada32ca67fe669914cfff
+      ASL_MODEL_SHA: ${{ needs.pre-check.outputs.asl-model-sha }}
+      EXPECTED_PTO_SPEC_SHA: ${{ needs.pre-check.outputs.pto-spec-sha }}
+      EXPECTED_ASLREF_SHA: ${{ needs.pre-check.outputs.aslref-sha }}
+      EXPECTED_ASL_ARCHITECTURE: ${{ needs.pre-check.outputs.asl-architecture }}
       TRACK: ${{ needs.pre-check.outputs.track }}
       PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
       TCB_SHA: ${{ needs.build-toolchain.outputs.tcb-sha }}
@@ -266,6 +274,24 @@ jobs:
           git -C "$HOME/asl-model" fetch --depth 1 https://github.com/PTO-ISA/asl-model.git "$ASL_MODEL_SHA"
           git -C "$HOME/asl-model" checkout --detach FETCH_HEAD
           test "$(git -C "$HOME/asl-model" rev-parse HEAD)" = "$ASL_MODEL_SHA"
+      - name: check ASL version compatibility
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          lock = json.loads((Path.home() / 'asl-model' / 'pto-lock.json').read_text())
+          for key, expected, image in (
+              ('pto_commit', 'EXPECTED_PTO_SPEC_SHA', 'CI_IMAGE_PTO_SPEC_SHA'),
+              ('aslref_commit', 'EXPECTED_ASLREF_SHA', 'CI_IMAGE_ASLREF_SHA'),
+              ('architecture_version', 'EXPECTED_ASL_ARCHITECTURE', None),
+          ):
+              if lock[key] != os.environ[expected]:
+                  raise SystemExit(f'{key}: asl-model lock {lock[key]} != configured {os.environ[expected]}')
+              if image and image in os.environ and os.environ[image] != os.environ[expected]:
+                  raise SystemExit(f'{key}: CI image {os.environ[image]} != configured {os.environ[expected]}')
+          PY
       - name: unpack toolchain
         run: |
           mkdir -p "$HOME/toolchain"

@@ -14,8 +14,9 @@ cp "$ARTIFACT_DIR/source-versions.txt" "$GATE/"
 tar -xzf "$ARTIFACT_DIR/linx_blockisa_llvm_musl.tar.gz" -C "$WORK"
 compiler="$WORK/linx_blockisa_llvm_musl/bin"
 
-model_sha=b59d572db5cd94163a61f91db758d53c882a39ca
-model_repo=${GFRUN_MODEL_REPO:-https://github.com/LinxISA/SuperScalarModel.git}
+model_config=$(python3 "$CI_DIR/resolve_versions.py" model)
+read -r model_sha default_model_repo <<< "$model_config"
+model_repo=${GFRUN_MODEL_REPO:-$default_model_repo}
 model="$WORK/model"
 git init -q "$model"
 GIT_LFS_SKIP_SMUDGE=1 git -C "$model" fetch --depth 1 -- "$model_repo" "$model_sha"

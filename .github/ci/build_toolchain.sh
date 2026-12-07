@@ -51,6 +51,7 @@ GATE_DIR="$PR_SRC/gate-artifacts"
 TCB=""
 collect_evidence() {
   mkdir -p "$GATE_DIR"
+  cp "$PR_SRC/.github/ci/versions.json" "$GATE_DIR/versions.json"
   if [ -n "$TCB" ] && [ -f "$TCB/source-versions.txt" ]; then
     cp -f "$TCB/source-versions.txt" "$GATE_DIR/"
   fi
@@ -61,13 +62,13 @@ collect_evidence() {
 }
 trap collect_evidence EXIT
 
-# ── ① 选择构建仓（0.59 用验证过的版本锁；main 保留同名分支联调）──
+# ── ① 选择构建仓（有 SHA 锁时按 SHA 检出，否则保留同名分支联调）──
 TCB_CLONE_REF="$TCB_BRANCH"
-PINS="$PR_SRC/.github/ci/toolchain-pins-0.59.txt"
-if [ "$TRACK" = 0.59 ]; then
-  read -r repo pinned_branch pinned_sha < "$PINS"
+PINS=$(python3 "$PR_SRC/.github/ci/resolve_versions.py" pins "$TRACK")
+if [ -n "$PINS" ]; then
+  read -r repo pinned_branch pinned_sha <<< "$PINS"
   [ "$repo" = linx-toolchain-build ] && [ "$pinned_branch" = "$TCB_BRANCH" ] \
-    || fail "0.59 构建仓版本锁与构建线不一致"
+    || fail "构建仓版本锁与构建线不一致"
 elif [ -n "${GITHUB_HEAD_REF:-}" ] \
    && git ls-remote --exit-code "$TCB_URL" "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
   TCB_CLONE_REF="$GITHUB_HEAD_REF"
@@ -75,7 +76,7 @@ elif [ -n "${GITHUB_HEAD_REF:-}" ] \
 fi
 TCB="$WORK_ROOT/toolchain-build"
 rm -rf "$TCB"
-if [ "$TRACK" = 0.59 ]; then
+if [ -n "$PINS" ]; then
   git init -q "$TCB"
   git -C "$TCB" fetch --depth 1 "$TCB_URL" "$pinned_sha"
   git -C "$TCB" checkout -q --detach FETCH_HEAD
@@ -120,10 +121,10 @@ fi
 [ "$injected" = "$PR_SHA" ] || fail "PR 注入校验失败：src/llvm-project=$injected，期望=$PR_SHA"
 log "PR 注入校验通过：src/llvm-project @ $injected"
 
-# ── ③ 校验并固定 0.59 配套仓；main 保留同名分支联编 ──
-if [ "$TRACK" = 0.59 ]; then
+# ── ③ 校验并固定配套仓，或使用同名分支联编 ──
+if [ -n "$PINS" ]; then
   for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
-    read -r branch sha <<< "$(awk -v repo="$c" '$1 == repo {print $2, $3}' "$PINS")"
+    read -r branch sha <<< "$(awk -v repo="$c" '$1 == repo {print $2, $3}' <<< "$PINS")"
     [ "$(git -C "src/$c" branch --show-current)" = "$branch" ] || fail "$c 配套分支不一致"
     if [ "$(git -C "src/$c" rev-parse HEAD)" != "$sha" ]; then
       git -C "src/$c" fetch --depth 1 origin "$sha"
