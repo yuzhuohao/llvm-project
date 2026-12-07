@@ -12,7 +12,7 @@
       "architecture_version": "0.58.7"
     },
     "ci_environment": {
-      "base_image": "ubuntu:22.04",
+      "base_image": "ubuntu:24.04",
       "image_name": "llvm-ci",
       "image_tag": "latest",
       "ocaml": "5.2.1",
