@@ -57,10 +57,10 @@ collect_evidence() {
 }
 trap collect_evidence EXIT
 
-# ── ① 克隆构建仓（同名分支优先，与 Job 2A 同规则；lit 只需 Makefile + LLVM 源，
+# ── ① 克隆构建仓（优先复用 Job 2A 的构建仓 SHA；lit 只需 Makefile + LLVM 源，
 #        不做 init-src——build-llvm 单 stamp 不依赖其余 4 个配套仓）──
 TCB_CLONE_REF="$TCB_BRANCH"
-if [ -z "${TCB_SHA:-}" ] && [ -n "${GITHUB_HEAD_REF:-}" ] \
+if [ "$TRACK" != main ] && [ -z "${TCB_SHA:-}" ] && [ -n "${GITHUB_HEAD_REF:-}" ] \
    && git ls-remote --exit-code "$TCB_URL" "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
   TCB_CLONE_REF="$GITHUB_HEAD_REF"
   log "跨仓联调：linx-toolchain-build 检出同名分支 ${GITHUB_HEAD_REF}"

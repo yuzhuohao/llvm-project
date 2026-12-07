@@ -28,6 +28,7 @@
     "main": {
       "toolchain_build": {"branch": "main", "commit": null},
       "components": {},
+      "superscalar_model": {"commit": "923b5b27447c9603d3f4bb545c9da56ae81f4e3d"},
       "supernpubench": {
         "ref": "ops-20261030",
         "commit": "92ecf231270dcfdbca975580d9644c7e68eb0ed6"
