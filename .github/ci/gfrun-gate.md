@@ -1,6 +1,25 @@
 # gfrun TADD 数值冒烟
 
-`pr-gate` 中的 `gfrun-gate` 适用于 `dev-llvm15_56`（`main`）和 `0.59`。在 GitHub 仓库的 Actions Variables 中设置 `ENABLE_GFRUN=true` 即可启用，试运行期间不将它设为 required status check。默认在 Ubuntu 24.04 Runner 上运行，也可沿用 `RUNNER_LIGHT` 配置。
+## main：标准模型执行
+
+`gfrun-main` 默认执行，直接下载当前 run 的 `bench-evidence-main`，核对 LLVM、构建仓、Bench、工具链和 ELF 的来源及校验和。执行 Bench 任务生成的原版 `tadd_fp32_16x16.elf`（`res_check=on`），不重编算子或修改模型。使用锁定的 SSM 候选版本构建 `gfrun`，单 PE 执行；要求退出码为 `0`、标准完成行报告 `R2=0`，且日志无非法指令、断言失败或死锁。`gfrun-evidence-main` 保留模型构建日志、执行日志、退出码、配套版本和校验和。
+
+`main-gate-result` 汇总 pre-check、工具链构建、Bench 编译和 `gfrun-main` 的结果。完成正负向 PR 验收后，在主仓 `dev-llvm15_56` 的规则中要求该汇总检查通过；如果已经要求了 `llvm-lit` 或 `asl-model-joint-gate`，试运行期需要从必过列表移出这两项。
+
+- lit 是独立的观察任务：PR 默认开启，设 `MAIN_RUN_LIT=false` 可关闭；手动运行用 `run_lit` 选择。报告仍记录失败，失败或跳过不影响主链路。后续与部门成员修复历史问题后，再决定何时恢复必过。
+- ASL 是补充验证：main 默认不跑，可用仓库变量 `ENABLE_MAIN_ASL=true` 开启，不影响汇总。
+
+### 待部门核实的 main 基线
+
+| 项目 | 当前 CI 使用 | 待确认 |
+| --- | --- | --- |
+| 构建仓与组件 | 构建仓跟随 `main`；组件随 `init-src`，预期为 musl `linx`、TileOP `linx`、jemalloc `linx`、Linux `main`；每轮记录实际 SHA，不自动使用 PR 同名分支。 | 给出 `linx-toolchain-build`、musl、TileOP、jemalloc、Linux 的一套已联调提交 SHA，用于填入 `tracks.main.toolchain_build` 和 `tracks.main.components`。 |
+| SuperNPUBench | 沿用 `ops-20261030` / `92ecf231270dcfdbca975580d9644c7e68eb0ed6`。编译覆盖 TADD、MatMul、FA、ReduceMax、Top-K；模型执行先覆盖 TADD。 | 确认该提交是否为正式基线，以及是否要增补模型执行用例。 |
+| SuperScalarModel | `0.58.7` / `923b5b27447c9603d3f4bb545c9da56ae81f4e3d`；有历史 TADD 通过记录，仍需在当前工具链与云端 Runner 上验证。 | 确认部门推荐的正式 SSM 提交及配套 Bench 版本。 |
+
+## 0.59：实验性模型执行
+
+原 `gfrun-gate` 保留给 `0.59`，通过 `ENABLE_GFRUN=true` 启用。试运行期间不将它设为必过检查。
 
 该任务下载同一 workflow run 的 `linx-toolchain-<track>`，校验工具链包 SHA-256 及 LLVM、TCB 源码 SHA，再用当前构建线固定的 SuperNPUBench 源码，以 `res_check=on` 编译 `tadd_fp32_16x16`。测试专用 `_end` 不修改各线原有的 `_start` 前缀。
 

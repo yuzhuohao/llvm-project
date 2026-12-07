@@ -62,6 +62,8 @@ def load():
         value(track['supernpubench'], 'ref')
         commit(track['supernpubench'])
         value(track, 'note_check', r'bypass|strict')
+        if name == 'main':
+            commit(track['superscalar_model'])
     return config
 
 
@@ -78,15 +80,18 @@ def main():
     parser.add_argument('mode', choices=('track', 'pins', 'model', 'image'))
     parser.add_argument('track', nargs='?', choices=('main', '0.59'))
     args = parser.parse_args()
-    if (args.mode in ('track', 'pins')) != (args.track is not None):
-        parser.error('track and pins require a track; model and image do not')
+    if args.mode in ('track', 'pins') and args.track is None:
+        parser.error(f'{args.mode} requires a track')
+    if args.mode == 'image' and args.track is not None:
+        parser.error('image does not accept a track')
     config = load()
     common = config['common']
     asl = common['asl']
     environment = common['ci_environment']
     if args.mode == 'model':
         model = common['superscalar_model']
-        print(model['commit'], model['repository'])
+        pin = config['tracks']['main']['superscalar_model'] if args.track == 'main' else model
+        print(pin['commit'], model['repository'])
         return
     if args.mode == 'image':
         emit({
