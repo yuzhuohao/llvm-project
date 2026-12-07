@@ -4,7 +4,7 @@
 #   2. OCaml 5.2.1 + dune/menhir/ocamlfind/zarith（与 pto-spec CI pin 一致）
 #   3. ASLRef 解释器（经 asl-model bootstrap，herdtools7 按 bootstrap pin 5873cbb）
 #   4. main 线 pto-spec lock 版规范（3d454919，arch 0.58.7）—— 省去 CI 每次 30 分钟 OCaml 编译
-# 构建推送：.github/workflows/ci-image.yml → ghcr.io/linxisa/llvm-ci:latest
+# 构建推送：.github/workflows/ci-image.yml → ghcr.io/<repository-owner>/llvm-ci
 FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -22,8 +22,12 @@ RUN opam install --yes --assume-depexts \
       dune.3.21.1 menhir.20250912 ocamlfind.1.9.8 zarith.1.14
 
 # ── ASLRef 解释器（RUNBOOK.md §4.4：asl-model bootstrap 产出 herdtools7 aslref.exe）──
-RUN git clone https://github.com/PTO-ISA/asl-model.git /tmp/asl-model \
+ARG ASL_MODEL_SHA=8dd7dcc48d3b9bd8785ada32ca67fe669914cfff
+RUN git init -q /tmp/asl-model \
     && cd /tmp/asl-model \
+    && git fetch --depth 1 https://github.com/PTO-ISA/asl-model.git "$ASL_MODEL_SHA" \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "$ASL_MODEL_SHA" \
     && eval $(opam env --switch=ocaml-base-compiler.5.2.1) \
     && ./scripts/bootstrap.sh \
     && mkdir -p /opt/aslref \
@@ -45,7 +49,7 @@ RUN git clone --recurse-submodules https://github.com/PTO-ISA/pto-spec.git /tmp/
 # 0.59 线 pto-spec lock（待 0.59 pto-lock.json 锁定后追加，门禁计划 §二 TBD）：
 #   追加一个 RUN 块，重复 worktree 流程 → /opt/pto-spec/0.59/pto-spec.asl，
 #   并增加 ENV PTO_SPEC_059=/opt/pto-spec/0.59/pto-spec.asl，
-#   同时放开 pr-gate.yml 中 asl-model-joint-gate 的 track == 'main' 限制。
+#   由 pr-gate.yml 为 0.59 联合验证选择对应规范。
 
 ENV ASLREF=/opt/aslref/aslref.exe \
     PTO_SPEC_MAIN=/opt/pto-spec/main/pto-spec.asl

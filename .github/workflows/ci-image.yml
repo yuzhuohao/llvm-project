@@ -2,20 +2,19 @@ name: ci-image
 
 # 构建门禁统一执行环境镜像并推送 ghcr.io（门禁计划 §三 风险4 / §六.1 容器化）
 # 镜像内容：宿主构建工具 + OCaml 5.2.1 + ASLRef 解释器 + main 线 lock 版 pto-spec.asl
-# 触发：手动 dispatch，或合入 dev-llvm15_56 / 0.59 时 Dockerfile.ci 变更。
-# 首次使用：合入后在主仓手动触发一次（需要仓库 Packages 写权限，已在本工作流声明）。
+# 两条构建线共用镜像，由 dev-llvm15_56 自动发布，也可手动触发。
 
 on:
   workflow_dispatch:
   push:
-    branches: [dev-llvm15_56, "0.59"]
+    branches: [dev-llvm15_56]
     paths:
       - .github/ci/Dockerfile.ci
       - .github/workflows/ci-image.yml
 
 permissions:
   contents: read
-  packages: write
+  packages: read
 
 concurrency:
   group: ci-image
@@ -25,24 +24,53 @@ jobs:
   build-and-push:
     runs-on: ubuntu-22.04
     timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve image name
+        id: image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "name=ghcr.io/${OWNER,,}/llvm-ci" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
       - name: login to ghcr.io
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # 注：ghcr 要求仓库名全小写；GitHub 表达式无 lowercase 函数，故写死 linxisa。
-      # 若组织名不同，改这里与 pr-gate.yml 中 vars.CI_IMAGE 默认值两处即可。
       - name: build & push image
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: .github/ci/Dockerfile.ci
           push: true
           tags: |
-            ghcr.io/linxisa/llvm-ci:latest
-            ghcr.io/linxisa/llvm-ci:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  verify-pull:
+    needs: build-and-push
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    container:
+      image: ${{ needs.build-and-push.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Verify the published ASL environment
+        run: |
+          test -s "$PTO_SPEC_MAIN"
+          "$ASLREF" --version
