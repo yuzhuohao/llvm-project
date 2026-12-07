@@ -11,6 +11,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+// Gate smoke probe: positive baseline.
 #include "LinxV5ISelLowering.h"
 #include "LinxV5.h"
 #include "LinxV5MachineFunctionInfo.h"
