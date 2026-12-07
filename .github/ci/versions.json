@@ -28,6 +28,7 @@
     "main": {
       "toolchain_build": {"branch": "main", "commit": null},
       "components": {},
+      "superscalar_model": {"commit": "923b5b27447c9603d3f4bb545c9da56ae81f4e3d"},
       "supernpubench": {
         "ref": "ops-20261030",
         "commit": "92ecf231270dcfdbca975580d9644c7e68eb0ed6"
@@ -35,6 +36,7 @@
       "note_check": "bypass"
     },
     "0.59": {
+      "superscalar_model": {"commit": null},
       "toolchain_build": {
         "branch": "0.59",
         "commit": "0c073e6b20f64a900483ab575dea93bd5236e467"

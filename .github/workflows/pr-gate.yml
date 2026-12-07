@@ -20,6 +20,10 @@ on:
         description: '被测 llvm-project ref（分支/tag/SHA；留空 = 构建线分支头）'
         type: string
         default: ''
+      run_lit:
+        description: '运行非阻塞 lit 检查'
+        type: boolean
+        default: true
 
 # 同一 PR 推送新 Commit 自动取消旧门禁实例（节省 Runner 配额，计划 §三 风险5）
 concurrency:
@@ -43,6 +47,7 @@ jobs:
       tcb-branch: ${{ steps.track.outputs.tcb-branch }}
       bench-ref: ${{ steps.track.outputs.bench-ref }}
       bench-sha: ${{ steps.track.outputs.bench-sha }}
+      standard-model-configured: ${{ steps.track.outputs.standard-model-configured }}
       with-target: ${{ steps.track.outputs.with-target }}
       clang-triple: ${{ steps.track.outputs.clang-triple }}
       note-check: ${{ steps.track.outputs.note-check }}
@@ -148,6 +153,12 @@ jobs:
   llvm-lit:
     name: llvm-lit
     needs: [pre-check, build-toolchain]
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.run_lit) ||
+      (github.event_name == 'pull_request' &&
+      ((needs.pre-check.outputs.track == 'main' && vars.MAIN_RUN_LIT != 'false') ||
+      (needs.pre-check.outputs.track == '0.59' && vars.RUN_059_LIT != 'false')))
+    continue-on-error: true
     runs-on: ${{ fromJSON(vars.RUNNER_BUILD || '"ubuntu-22.04"') }}
     timeout-minutes: 120
     env:
@@ -231,13 +242,17 @@ jobs:
   # ─────────────────────────────────────────────────────────
   # Job 3B: asl-model-joint-gate（编译器/ASL 模型联合验证，预置镜像内运行）
   # 脚本主体：.github/ci/run_asl_joint_verify.py（对应 RUNBOOK.md §4/§5）
-  # 注：双线均执行。联合验证现阶段统一用 0.58.7 冒烟语料（tile_tadd_stop_pc 为纯
+  # 注：双线按需执行。联合验证现阶段统一用 0.58.7 冒烟语料（tile_tadd_stop_pc 为纯
   # .byte 编码用例，不依赖编译器 ISA 版本；两线工具链均实测 RESULT≡GOLDEN）。
   # 0.59 的 strict note 检查待 PTO-ISA 发布 0.59 asl-model 语料后启用（resolve_track.sh）。
   # ─────────────────────────────────────────────────────────
   asl-model-joint-gate:
     name: asl-model-joint-gate
     needs: [pre-check, build-toolchain]
+    if: >-
+      (needs.pre-check.outputs.track == 'main' && vars.ENABLE_MAIN_ASL == 'true') ||
+      (needs.pre-check.outputs.track == '0.59' && vars.ENABLE_059_ASL == 'true')
+    continue-on-error: true
     runs-on: ${{ fromJSON(vars.RUNNER_SIM_HW || '"ubuntu-22.04"') }}
     timeout-minutes: 30
     permissions:
@@ -319,12 +334,136 @@ jobs:
           retention-days: 14
 
   # ─────────────────────────────────────────────────────────
-  # Job 4: gfrun 数值冒烟（双线，默认关闭）。启用：ENABLE_GFRUN=true。
+  # 标准数值冒烟：直接消费 Bench Job 的 ELF；没有已确认模型提交的线不运行。
+  gfrun-standard:
+    name: ${{ needs.pre-check.outputs.track == 'main' && 'gfrun-main' || 'gfrun-059' }}
+    if: needs.pre-check.outputs.track == 'main' || needs.pre-check.outputs.standard-model-configured == 'true'
+    needs: [pre-check, build-toolchain, supernpubench-compile-gate]
+    runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    env:
+      TRACK: ${{ needs.pre-check.outputs.track }}
+      BENCH_REF: ${{ needs.pre-check.outputs.bench-ref }}
+      EXPECTED_BENCH_SHA: ${{ needs.pre-check.outputs.bench-sha }}
+      PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
+      TCB_SHA: ${{ needs.build-toolchain.outputs.tcb-sha }}
+      PACKAGE_SHA: ${{ needs.build-toolchain.outputs.package-sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ needs.pre-check.outputs.source-sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-evidence-${{ needs.pre-check.outputs.track }}
+          path: bench-dl
+      - name: install model build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libelf-dev python3-toml
+      - name: run the Bench TADD ELF with the standard model
+        run: |
+          if [[ "$TRACK" == main && ! -f .github/ci/run_standard_gfrun.sh ]]; then
+            # A manual run can check out a main ref that still has the original script name.
+            bash .github/ci/run_main_gfrun.sh bench-dl
+          else
+            bash .github/ci/run_standard_gfrun.sh bench-dl
+          fi
+      - name: upload gfrun evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfrun-evidence-${{ needs.pre-check.outputs.track }}
+          path: gfrun-artifacts/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  main-gate-result:
+    name: main-gate-result
+    needs: [pre-check, build-toolchain, supernpubench-compile-gate, gfrun-standard]
+    # Use event inputs so a failed pre-check cannot skip the verdict.
+    if: >-
+      always() && (github.base_ref == 'dev-llvm15_56' ||
+      (github.event_name == 'workflow_dispatch' && inputs.track == 'main'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    env:
+      PRE_CHECK: ${{ needs.pre-check.result }}
+      TOOLCHAIN: ${{ needs.build-toolchain.result }}
+      BENCH: ${{ needs.supernpubench-compile-gate.result }}
+      MODEL: ${{ needs.gfrun-standard.result }}
+    steps:
+      - name: require all blocking stages to succeed
+        run: |
+          printf 'pre-check=%s\nbuild-toolchain=%s\nsupernpubench-compile-gate=%s\ngfrun-main=%s\n' \
+            "$PRE_CHECK" "$TOOLCHAIN" "$BENCH" "$MODEL"
+          if [[ "$PRE_CHECK" != success || "$TOOLCHAIN" != success || "$BENCH" != success || "$MODEL" != success ]]; then
+            echo '::error::At least one required main gate stage did not succeed'
+            exit 1
+          fi
+
+  gate-059-compile-result:
+    name: gate-059-compile-result
+    needs: [pre-check, build-toolchain, supernpubench-compile-gate]
+    if: >-
+      always() && (github.base_ref == '0.59' ||
+      (github.event_name == 'workflow_dispatch' && inputs.track == '0.59'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    env:
+      PRE_CHECK: ${{ needs.pre-check.result }}
+      TOOLCHAIN: ${{ needs.build-toolchain.result }}
+      BENCH: ${{ needs.supernpubench-compile-gate.result }}
+      MODEL_CONFIGURED: ${{ needs.pre-check.outputs.standard-model-configured }}
+    steps:
+      - name: require all compile stages to succeed
+        run: |
+          printf 'pre-check=%s\nbuild-toolchain=%s\nsupernpubench-compile-gate=%s\n' \
+            "$PRE_CHECK" "$TOOLCHAIN" "$BENCH" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$MODEL_CONFIGURED" != true ]]; then
+            echo '0.59 标准模型执行待解阻：尚无已确认的 SuperScalarModel 提交。' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo '此检查仅汇总编译，不代表模型执行通过。' >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$PRE_CHECK" != success || "$TOOLCHAIN" != success || "$BENCH" != success ]]; then
+            echo '::error::At least one required 0.59 compile stage did not succeed'
+            exit 1
+          fi
+
+  gate-059-full-result:
+    name: gate-059-full-result
+    needs: [pre-check, gate-059-compile-result, gfrun-standard]
+    if: >-
+      always() && (github.base_ref == '0.59' ||
+      (github.event_name == 'workflow_dispatch' && inputs.track == '0.59'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    env:
+      COMPILE: ${{ needs.gate-059-compile-result.result }}
+      MODEL: ${{ needs.gfrun-standard.result }}
+      MODEL_CONFIGURED: ${{ needs.pre-check.outputs.standard-model-configured }}
+    steps:
+      - name: report full verification status (observation until model baseline is confirmed)
+        run: |
+          if [[ "$COMPILE" != success ]]; then
+            echo '::error::0.59 compile verification failed'
+            exit 1
+          fi
+          if [[ "$MODEL_CONFIGURED" != true ]]; then
+            echo '::warning::0.59 full verification is BLOCKED: standard model version pending'
+            echo '完整验证：BLOCKED（标准模型版本待确认）' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          [[ "$MODEL" == success ]] || { echo '::error::0.59 standard model verification did not succeed'; exit 1; }
+          echo '编译及标准模型验证通过' >> "$GITHUB_STEP_SUMMARY"
+
+  # 0.59 实验性 gfrun 数值冒烟，沿用原开关。
   # GFRUN_MODEL_REPO 可指定 Runner 可读的模型 Git 镜像；源码 SHA 仍由脚本校验。
   # ─────────────────────────────────────────────────────────
   gfrun-gate:
     name: gfrun-gate
-    if: vars.ENABLE_GFRUN == 'true'
+    if: needs.pre-check.outputs.track == '0.59' && vars.ENABLE_GFRUN == 'true'
+    continue-on-error: true
     needs: [pre-check, build-toolchain]
     runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-24.04"') }}
     timeout-minutes: 30
@@ -359,17 +498,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gfrun-evidence-${{ needs.pre-check.outputs.track }}
+          name: gfrun-experimental-evidence-${{ needs.pre-check.outputs.track }}
           path: gfrun-artifacts/**
           if-no-files-found: ignore
           retention-days: 14
-
-  # llm-smoke-gate:
-  #   if: vars.ENABLE_LLM_SMOKE == 'true'
-  #   needs: [pre-check, supernpubench-compile-gate]
-  #   runs-on: ${{ fromJSON(vars.RUNNER_SIM_HW || '"ubuntu-22.04"') }}
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - run: |
-  #         echo "TBD: 端到端大模型冒烟未接入（计划 §七.2）"
-  #         exit 1

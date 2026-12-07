@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 门禁 Job 2A：整链构建 + 工具链自检（不含 llvm-lit，lit 已拆至 run_lit.sh / Job 2B）。
 # 对应 RUNBOOK.md §1（main/0.59 线服务器实测基线），叠加门禁工程化要求：
-#   PR 注入防覆盖、跨仓同名分支联编、ccache、链接内存保护。
+#   PR 注入防覆盖、配套版本选择、ccache、链接内存保护。
 # 环境依赖（由 pr-gate.yml 注入）：TRACK / TCB_BRANCH / WITH_TARGET / CLANG_TRIPLE。
 # 平台无关：GitHub-hosted 与自有服务器（容器/裸机）均可直接运行（计划 §六）。
 # ⚠️ 与 run_lit.sh 保持同构：WORK_ROOT/TCB 布局与 CMake 参数必须逐字节一致，
@@ -62,14 +62,14 @@ collect_evidence() {
 }
 trap collect_evidence EXIT
 
-# ── ① 选择构建仓（有 SHA 锁时按 SHA 检出，否则保留同名分支联调）──
+# ── ① 选择构建仓（main 使用配置分支或 SHA，不自动联调）──
 TCB_CLONE_REF="$TCB_BRANCH"
 PINS=$(python3 "$PR_SRC/.github/ci/resolve_versions.py" pins "$TRACK")
 if [ -n "$PINS" ]; then
   read -r repo pinned_branch pinned_sha <<< "$PINS"
   [ "$repo" = linx-toolchain-build ] && [ "$pinned_branch" = "$TCB_BRANCH" ] \
     || fail "构建仓版本锁与构建线不一致"
-elif [ -n "${GITHUB_HEAD_REF:-}" ] \
+elif [ "$TRACK" != main ] && [ -n "${GITHUB_HEAD_REF:-}" ] \
    && git ls-remote --exit-code "$TCB_URL" "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
   TCB_CLONE_REF="$GITHUB_HEAD_REF"
   log "跨仓联调：linx-toolchain-build 检出同名分支 ${GITHUB_HEAD_REF}"
@@ -132,7 +132,7 @@ if [ -n "$PINS" ]; then
     fi
     [ "$(git -C "src/$c" rev-parse HEAD)" = "$sha" ] || fail "$c SHA 不一致"
   done
-elif [ -n "${GITHUB_HEAD_REF:-}" ]; then
+elif [ "$TRACK" != main ] && [ -n "${GITHUB_HEAD_REF:-}" ]; then
   for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
     if git -C "src/$c" ls-remote --exit-code origin "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
       git -C "src/$c" fetch --depth=1 origin "${GITHUB_HEAD_REF}"
