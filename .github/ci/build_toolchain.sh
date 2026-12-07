@@ -121,11 +121,16 @@ fi
 [ "$injected" = "$PR_SHA" ] || fail "PR 注入校验失败：src/llvm-project=$injected，期望=$PR_SHA"
 log "PR 注入校验通过：src/llvm-project @ $injected"
 
-# ── ③ 校验并固定配套仓，或使用同名分支联编 ──
+# ── ③ 校验固定配套仓；0.59 TileOP API 跟随配置分支 ──
 if [ -n "$PINS" ]; then
   for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
     read -r branch sha <<< "$(awk -v repo="$c" '$1 == repo {print $2, $3}' <<< "$PINS")"
     [ "$(git -C "src/$c" branch --show-current)" = "$branch" ] || fail "$c 配套分支不一致"
+    if [ "$sha" = - ]; then
+      # init-src has just cloned the configured branch. Keep that snapshot for this run.
+      log "$c 跟随分支 $branch @ $(git -C "src/$c" rev-parse HEAD)"
+      continue
+    fi
     if [ "$(git -C "src/$c" rev-parse HEAD)" != "$sha" ]; then
       git -C "src/$c" fetch --depth 1 origin "$sha"
       git -C "src/$c" checkout -q --detach FETCH_HEAD

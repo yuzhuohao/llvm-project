@@ -23,7 +23,7 @@
 
 | 项目 | 当前配置或证据 | 待确认 |
 | --- | --- | --- |
-| 构建仓与配套组件 | 沿用 `tracks.0.59` 中已锁定的 SHA。 | 与部门确认锁定组合是否需要更新。 |
+| 构建仓与配套组件 | 构建仓、musl、jemalloc、Linux 使用固定 SHA；Linx-TileOP-API 跟随 `0.59` 分支，每轮在 `source-versions.txt` 记录实际 SHA。 | 与部门确认需要复现某轮时，可将对应 TileOP SHA 临时固定；常规门禁跟随分支最新提交。 |
 | SuperNPUBench | `ops-20261110` / `52182c787a236196a4bd94d3395833b04b71822f`。编译覆盖 TADD、MatMul、ReduceMax、Top-K；FA 因 intra-ABI 问题暂跳过。MatMul 和 Top-K 仅对特定 TLSU macro-form 诊断允许物理反汇编复核。 | 确认 FA 恢复条件，以及正式模型用例、PE、ABI、结束协议和数值判据。 |
 | SuperScalarModel | `tracks.0.59.superscalar_model.commit=null`。历史测试中，旧模型不支持所测 0.59 ELF 的 intra-ABI 编码，更新的候选模型拒绝所测裸机程序的结束请求。 | 确认能运行本轮原版 Bench ELF 的模型 SHA。若正式用例改用 hosted 或其他完成协议，先更新执行命令和结果判据。 |
 
@@ -33,7 +33,7 @@
 
 该任务下载同一 workflow run 的 `linx-toolchain-<track>`，校验工具链包 SHA-256 及 LLVM、TCB 源码 SHA，再用当前构建线固定的 SuperNPUBench 源码，以 `res_check=on` 编译 `tadd_fp32_16x16`。测试专用 `_end` 不修改各线原有的 `_start` 前缀。
 
-`0.59` 的工具链构建和缓存预热使用 [`versions.json`](versions.json) 中的配套仓版本；LLVM 使用本轮被测提交。PR 头分支的同名配套分支不会覆盖这些锁定版本。
+`0.59` 的工具链构建和缓存预热使用 [`versions.json`](versions.json) 中的配套仓版本；LLVM 使用本轮被测提交。PR 头分支的同名配套分支不会覆盖这些配置。
 
 模型从 `LinxISA/SuperScalarModel` 拉取 `versions.json` 中的 `common.superscalar_model.commit`，应用同目录的 `gfrun-model-finisher.patch` 后现场构建；如需使用 Runner 可访问的 Git 镜像，设置 `GFRUN_MODEL_REPO`，提交 SHA 仍固定。补丁仅允许显式启用 test finisher 时的单次 32 位 MMIO store 到达 finisher 处理函数。该测试验证数值自检和模型 test finisher，日志记录 `formal_kernel_end=not_invoked`。
 

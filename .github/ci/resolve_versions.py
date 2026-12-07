@@ -56,9 +56,11 @@ def load():
             commit(build)
             if set(components) != set(COMPONENTS):
                 raise ValueError(f'{name}: expected pins for {", ".join(COMPONENTS)}')
-        for component in components.values():
+        for component_name, component in components.items():
             value(component, 'branch')
-            commit(component)
+            if not (name == '0.59' and component_name == 'Linx-TileOP-API' and
+                    component['commit'] is None):
+                commit(component)
         value(track['supernpubench'], 'ref')
         commit(track['supernpubench'])
         value(track, 'note_check', r'bypass|strict')
@@ -112,7 +114,7 @@ def main():
     if args.mode == 'pins':
         if build['commit'] is not None:
             for name, pin in {'linx-toolchain-build': build, **track['components']}.items():
-                print(name, pin['branch'], pin['commit'])
+                print(name, pin['branch'], pin['commit'] or '-')
         return
     owner = os.environ.get('GITHUB_REPOSITORY_OWNER', '').lower()
     registry_owner = 'yuzhuohao' if owner == 'yuzhuohao' else 'linxisa'
