@@ -1,0 +1,76 @@
+# 门禁统一执行环境镜像（GitHub-hosted 与自有服务器共用同一镜像，门禁计划 §六.1）
+# 交付内容：
+#   1. 整链构建所需宿主工具（cmake/ninja/lld/ccache/autoconf/m4/...）
+#   2. OCaml + dune/menhir/ocamlfind/zarith
+#   3. ASLRef 解释器（经 asl-model bootstrap，并校验 herdtools7 SHA）
+#   4. 双线共用的 pto-spec 冒烟规范；所有构建参数均来自 versions.json。
+# 构建推送：.github/workflows/ci-image.yml → ghcr.io/<repository-owner>/llvm-ci
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ── 宿主构建工具（与 RUNBOOK.md 前置依赖一致，root 直接 apt 规避无 sudo 软链坑）──
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git curl ca-certificates make gcc g++ python3 python3-pip \
+      cmake ninja-build lld ccache autoconf m4 pkg-config rsync \
+      opam libgmp-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# pto-spec 的生成脚本直接使用 Python 3.11+ 的 tomllib。
+RUN python3 -c 'import sys, tomllib; print(sys.version)'
+
+# ── OCaml + ASLRef 依赖 ──
+ARG OCAML
+ARG DUNE
+ARG MENHIR
+ARG OCAMLFIND
+ARG ZARITH
+RUN opam init -y --disable-sandboxing --compiler=ocaml-base-compiler.${OCAML}
+RUN opam install --yes --assume-depexts \
+      dune.${DUNE} menhir.${MENHIR} ocamlfind.${OCAMLFIND} zarith.${ZARITH}
+
+# ── ASLRef 解释器（RUNBOOK.md §4.4：asl-model bootstrap 产出 herdtools7 aslref.exe）──
+ARG ASL_MODEL_SHA
+ARG ASLREF_SHA
+RUN git init -q /tmp/asl-model \
+    && cd /tmp/asl-model \
+    && git fetch --depth 1 https://github.com/PTO-ISA/asl-model.git "$ASL_MODEL_SHA" \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "$ASL_MODEL_SHA" \
+    && eval $(opam env --switch=ocaml-base-compiler.${OCAML}) \
+    && ./scripts/bootstrap.sh \
+    && test "$(git -C vendor/pto-spec/.cache/herdtools7 rev-parse HEAD)" = "$ASLREF_SHA" \
+    && test "$(opam var dune:version)" = "$DUNE" \
+    && test "$(opam var menhir:version)" = "$MENHIR" \
+    && test "$(opam var ocamlfind:version)" = "$OCAMLFIND" \
+    && test "$(opam var zarith:version)" = "$ZARITH" \
+    && mkdir -p /opt/aslref \
+    && cp vendor/pto-spec/.cache/herdtools7/_build/default/asllib/aslref.exe \
+       /opt/aslref/aslref.exe \
+    && rm -rf /tmp/asl-model
+
+# ── 双线共用的 pto-spec 冒烟规范 ──
+ARG PTO_SPEC_MAIN_SHA
+RUN git clone --recurse-submodules https://github.com/PTO-ISA/pto-spec.git /tmp/pto-spec \
+    && git -C /tmp/pto-spec fetch origin ${PTO_SPEC_MAIN_SHA} \
+    && git -C /tmp/pto-spec worktree add /tmp/pto-spec-lock ${PTO_SPEC_MAIN_SHA} \
+    && eval $(opam env --switch=ocaml-base-compiler.${OCAML}) \
+    && make -C /tmp/pto-spec-lock build \
+    && mkdir -p /opt/pto-spec/main \
+    && cp /tmp/pto-spec-lock/build/pto-spec.asl /opt/pto-spec/main/ \
+    && rm -rf /tmp/pto-spec /tmp/pto-spec-lock
+
+# 0.59 线 pto-spec lock（待 0.59 pto-lock.json 锁定后追加，门禁计划 §二 TBD）：
+#   追加一个 RUN 块，重复 worktree 流程 → /opt/pto-spec/0.59/pto-spec.asl，
+#   并增加 ENV PTO_SPEC_059=/opt/pto-spec/0.59/pto-spec.asl，
+#   由 pr-gate.yml 为 0.59 联合验证选择对应规范。
+
+ENV GATE_OPAM_SWITCH=ocaml-base-compiler.${OCAML} \
+    CI_IMAGE_PTO_SPEC_SHA=${PTO_SPEC_MAIN_SHA} \
+    CI_IMAGE_ASLREF_SHA=${ASLREF_SHA}
+ENV ASLREF=/opt/aslref/aslref.exe \
+    PTO_SPEC_MAIN=/opt/pto-spec/main/pto-spec.asl
+
+# opam switch 环境注入由 run_asl_joint_verify.py 运行时自动探测完成（镜像内已装 opam），
+# 因此无需在 ENV 中固化 opam PATH。

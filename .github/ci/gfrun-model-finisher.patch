@@ -1,0 +1,17 @@
+diff --git a/emulator/engine/AaccelssMemoryEngine.cpp b/emulator/engine/AaccelssMemoryEngine.cpp
+index 0858cdd40..11f408943 100644
+--- a/emulator/engine/AaccelssMemoryEngine.cpp
++++ b/emulator/engine/AaccelssMemoryEngine.cpp
+@@ -50,7 +50,11 @@ void SoftCore::AaccelssMemoryStore(MInstFuncPtr inst)
+         if (gfrunning && addr % storeSize != 0u)
+             throw ArchitecturalFault(ArchitecturalFaultCode::DATA_ALIGNMENT, addr, inst->pc,
+                 "DataAlignment: scalar store address is unaligned");
+-        if (gfrunning && !memory->IsMappedRange(addr, storeSize * (storePair ? 2u : 1u)))
++        // The opt-in test device handles a single 32-bit MMIO write in Store().
++        const bool testFinisherStore = inputArgs.testFinisher && !storePair &&
++                                       addr == GFRUN_TEST_FINISHER_ADDR && storeSize == 4u;
++        if (gfrunning && !testFinisherStore &&
++            !memory->IsMappedRange(addr, storeSize * (storePair ? 2u : 1u)))
+             throw ArchitecturalFault(ArchitecturalFaultCode::DATA_PAGE, addr, inst->pc,
+                 "DataPage: scalar store footprint is not mapped");
+         memory->Store(addr, storeData, storeSize);

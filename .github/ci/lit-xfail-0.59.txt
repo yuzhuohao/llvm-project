@@ -1,0 +1,141 @@
+# 0.59 线 llvm-lit 既有失败基线 —— 127 项
+# 来源：服务器 0.59 线基线实测（2026-12-03，llvm-project 0.59 HEAD a5dd9cd24cb3，
+#       linx-toolchain-build@0.59 0c073e6，TileOP 0.59.0/b14393eb）。
+# 套件：llvm/test/CodeGen/LinxV5 + llvm/test/MC/LinxV5 + lld/test/LinxV5 + clang/test/LinxV5。
+# 结果：Passed 526 / Failed 127 / XFAIL 1 / Unresolved 1。
+# 分布：CodeGen/LinxV5 55 项（Block-C 19、ISel 7、SIMTISel 2 等）+ MC/LinxV5 8 项
+#       + Clang/LinxV5 64 项（SIMT 拒绝诊断"superscalar compiler"自 0.59 分支 7-31
+#       c38775c 引入，对应 clang 测试未同步更新——既有漂移，与构建环境无关）。
+# 判据：门禁只拦截“新增失败”（零新增）；名单中失败的消失只打 warning 提示更新本名单。
+# 服务器基线已有一项 UNRESOLVED，JSON 比对按完整用例名和状态识别。
+# 再生成（0.59 线刷新基线时）：
+#   python3 .github/ci/check_lit_failures.py \
+#     --summary <lit 完整输出> --xfail .github/ci/lit-xfail-0.59.txt --regen
+CodeGen/LinxV5/BGPR-multi-set.c
+CodeGen/LinxV5/Block-C/Constant-reg-opt.ll
+CodeGen/LinxV5/Block-C/Cus-Template.ll
+CodeGen/LinxV5/Block-C/Long_vector_datatype.ll
+CodeGen/LinxV5/Block-C/LoopRegExtension.c
+CodeGen/LinxV5/Block-C/RIORegExtension.c
+CodeGen/LinxV5/Block-C/TemplateBlock.ll
+CodeGen/LinxV5/Block-C/blk_acccvt.ll
+CodeGen/LinxV5/Block-C/branch.ll
+CodeGen/LinxV5/Block-C/matmul.ll
+CodeGen/LinxV5/Block-C/mul_error.c
+CodeGen/LinxV5/Block-C/simt-break-continue.ll
+CodeGen/LinxV5/Block-C/simt-forced-then-spill.ll
+CodeGen/LinxV5/Block-C/simt-if-break-mask-restore.ll
+CodeGen/LinxV5/Block-C/simt-merge-cf-psel-order.ll
+CodeGen/LinxV5/Block-C/simt-spill-placement-boundary.ll
+CodeGen/LinxV5/Block-C/simt-spill-save-restore-p.ll
+CodeGen/LinxV5/Block-C/simt_spill_reload.ll
+CodeGen/LinxV5/Block-C/single-edge.ll
+CodeGen/LinxV5/Block-C/stack-tload-tstore.ll
+CodeGen/LinxV5/ISel/Float/load.ll
+CodeGen/LinxV5/ISel/Float/store.ll
+CodeGen/LinxV5/ISel/bitextract.ll
+CodeGen/LinxV5/ISel/branch.ll
+CodeGen/LinxV5/ISel/load.ll
+CodeGen/LinxV5/ISel/shiftext.ll
+CodeGen/LinxV5/ISel/store.ll
+CodeGen/LinxV5/SIMTISel/intrinsic.ll
+CodeGen/LinxV5/SIMTISel/regclass.ll
+CodeGen/LinxV5/TLS/tls_le.ll
+CodeGen/LinxV5/branch_hint.c
+CodeGen/LinxV5/cooperative-matrix-tail-copy.mir
+CodeGen/LinxV5/element-predication-atomic-uniform.ll
+CodeGen/LinxV5/element-predication-f32-norm-not.ll
+CodeGen/LinxV5/element-predication-f32-norm-raw-import-invalid.ll
+CodeGen/LinxV5/element-predication-freeze.ll
+CodeGen/LinxV5/element-predication-i64-leaf32-invalid.ll
+CodeGen/LinxV5/element-predication-import-phi.ll
+CodeGen/LinxV5/element-predication-scalarized-lane-zero-invalid.ll
+CodeGen/LinxV5/element-predication-unordered-f32-scatter.ll
+CodeGen/LinxV5/element-region-atomic.ll
+CodeGen/LinxV5/element-tile-f32-complements.ll
+CodeGen/LinxV5/elementwise-funnel-shift-typed.ll
+CodeGen/LinxV5/frame-index.ll
+CodeGen/LinxV5/kill.ll
+CodeGen/LinxV5/linx_stack_check.ll
+CodeGen/LinxV5/noalias.c
+CodeGen/LinxV5/pto-scalar-system.ll
+CodeGen/LinxV5/tile-copy-descriptor-identity-rounding-invalid.ll
+CodeGen/LinxV5/tile-spill-raw-full-lowering.mir
+CodeGen/LinxV5/v5-bfi-symmetric-const.ll
+CodeGen/LinxV5/v5-matmul-local-tile-result.ll
+CodeGen/LinxV5/v5-matmul-tilesize-encode.ll
+CodeGen/LinxV5/v5-matrix-postprocess.ll
+CodeGen/LinxV5/v5-omit-redundant-fallthrough-bstart.ll
+LinxV5/blk-func-reorder.cpp
+LinxV5/blk-func.cpp
+LinxV5/blk_builtin_call.cpp
+LinxV5/blk_mcall_0d0u.cpp
+LinxV5/blk_tload_tstore.cpp
+LinxV5/blkc-dual-output.cpp
+LinxV5/blkc-out.cpp
+LinxV5/blkc-struct-tile.cpp
+LinxV5/blkc_kernel_call.cpp
+LinxV5/blkv-get-tile-ptr.cpp
+LinxV5/blkv-no-builtins.cpp
+LinxV5/elementwise-atomic-if-c11-output.c
+LinxV5/elementwise-atomic-if-c11-standard-order.c
+LinxV5/elementwise-atomic-if-c11-standard-signed.c
+LinxV5/elementwise-atomic-if-c11-standard.c
+LinxV5/elementwise-atomic-if-c11-volatile-output-pointer.c
+LinxV5/elementwise-atomic-if-rejections.cpp
+LinxV5/elementwise-atomic-if.cpp
+LinxV5/elementwise-mask-tadd-sema.cpp
+LinxV5/elementwise-mask-tadd.cpp
+LinxV5/elementwise-mask-tsub-sema.cpp
+LinxV5/elementwise-mask-tsub.cpp
+LinxV5/elementwise-scalar-if-diagnostic.cpp
+LinxV5/elementwise-scalar-if-predicates.cpp
+LinxV5/elementwise-scalar-if.cpp
+LinxV5/elementwise-scalar-tadd.cpp
+LinxV5/inlineasm-corrects.cpp
+LinxV5/inlineasm-errors.cpp
+LinxV5/issue-151-two-phase-loop.cpp
+LinxV5/issue-153-predicate-effects.cpp
+LinxV5/linda_kw.c
+LinxV5/linx-Cus-Template.cpp
+LinxV5/linx-inlineasm-error.cpp
+LinxV5/linx-tile-call-1d3u.cpp
+LinxV5/linx-tile-call.cpp
+LinxV5/linx-tile-diag-err.cpp
+LinxV5/linx-tile-ref.cpp
+LinxV5/linx-tma-gather-scatter-mask.cpp
+LinxV5/linx-vmcall-kernel.cpp
+LinxV5/pto-element-aggregate-memory.cpp
+LinxV5/pto-element-expression-rejections.cpp
+LinxV5/pto-element-funnel-shift.cpp
+LinxV5/pto-element-gather-rejections.cpp
+LinxV5/pto-element-gather.cpp
+LinxV5/pto-element-generic-codegen.cpp
+LinxV5/pto-element-generic-f16x64-memory.cpp
+LinxV5/pto-element-generic-f32-memory.cpp
+LinxV5/pto-element-generic-f32.cpp
+LinxV5/pto-element-generic-fneg.cpp
+LinxV5/pto-element-generic-i64-memory.cpp
+LinxV5/pto-element-merged-unit-induction.cpp
+LinxV5/pto-element-norm-f32.cpp
+LinxV5/pto-element-region-atomic.cpp
+LinxV5/pto-element-region-gather.cpp
+LinxV5/pto-element-region-s32.cpp
+LinxV5/pto-element-region-variants.cpp
+LinxV5/pto-element-view-unmarked-typed.cpp
+LinxV5/pto-element-wide-tile-mask.cpp
+LinxV5/spec398399-tlsu-object.cpp
+LinxV5/spec399-partial-cvt-cross-call.cpp
+LinxV5/spec423-shared-nd-to-cube.cpp
+LinxV5/tile-cube-cross-call-spill-transport.cpp
+LinxV5/tile-norm-cross-call-spill-transport.cpp
+LinxV5/tile-partial-cross-call-spill-transport.cpp
+MC/LinxV5/MTC_Tloadstore-asm-operands.s
+MC/LinxV5/pto-tileop-macro-all-forms.s
+MC/LinxV5/pto-tileop-macro-attributes.s
+MC/LinxV5/pto-tileop-macro-benchmark.s
+MC/LinxV5/pto-tileop-macro-fa-fold.s
+MC/LinxV5/pto-tileop-macro-fold-coverage.s
+MC/LinxV5/pto-tileop-macro-replay.s
+MC/LinxV5/pto-tileop-macro-reuse.s
+UNRESOLVED	Clang :: LinxV5/elementwise-if-unsupported-ops.cpp
