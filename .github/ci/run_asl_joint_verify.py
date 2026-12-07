@@ -28,9 +28,10 @@ import struct
 import subprocess
 import sys
 
+from resolve_versions import load as load_versions
+
 DEFAULT_LLV_REPO = 'https://github.com/LinxISA/llvm-project.git'
 LINX_E_MACHINE = 0xE9  # EM_LinxV5
-TARGET_TRIPLE = 'linx64v5-unknown-linux-musl'
 
 
 def parse_args() -> argparse.Namespace:
@@ -55,12 +56,12 @@ def parse_args() -> argparse.Namespace:
     return ap.parse_args()
 
 
-def inject_opam_env() -> None:
+def inject_opam_env(ocaml_version: str) -> None:
     """注入用户级 opam 环境（镜像内已预装；存在才注入，不存在静默跳过）。"""
     opam = shutil.which('opam')
     if not opam or os.environ.get('GATE_SKIP_OPAM') == '1':
         return
-    switch = os.environ.get('GATE_OPAM_SWITCH', 'ocaml-base-compiler.5.2.1')
+    switch = os.environ.get('GATE_OPAM_SWITCH', f'ocaml-base-compiler.{ocaml_version}')
     try:
         proc = subprocess.run([opam, 'env', f'--switch={switch}'],
                               capture_output=True, text=True, check=True)
@@ -95,6 +96,8 @@ def check_path(p: str, what: str) -> pathlib.Path:
 
 def main() -> int:
     args = parse_args()
+    common = load_versions()['common']
+    target_triple = common['clang_triple']
 
     compiler_bin = check_path(args.compiler_dir, '--compiler-dir')
     for tool in ('clang', 'ld.lld'):
@@ -115,10 +118,10 @@ def main() -> int:
 
     output = pathlib.Path(args.output)
     if output.exists():
-        shutil.rmtree(output)
-    output.mkdir(parents=True)
+        print(f'::error::证据输出目录已存在: {output}')
+        return 2
 
-    inject_opam_env()
+    inject_opam_env(common['ci_environment']['ocaml'])
     sys.path.insert(0, str(model_root / 'src'))
     from pto_asl_model import closure, elf_note, runner  # noqa: E402
     from pto_asl_model.elf_note import PTOISANote  # noqa: E402
@@ -164,7 +167,8 @@ def main() -> int:
                 'repository': lock['pto_repository'],
                 'commit': lock['pto_commit'],
             },
-            'asl_model': {'commit': 'gate-head'},
+            'asl_model': {'commit': subprocess.check_output(
+                ['git', '-C', str(model_root), 'rev-parse', 'HEAD'], text=True).strip()},
         },
         'tools': {
             'clang': tools['clang'],
@@ -172,7 +176,7 @@ def main() -> int:
             'aslref': str(aslref),
             'asl_spec': str(asl_spec),
         },
-        'target': TARGET_TRIPLE,
+        'target': target_triple,
         'note': f'track={args.track}; note-check={note_mode}',
     }
 
@@ -182,7 +186,7 @@ def main() -> int:
         case=case,
         output=output,
         tools=tools,
-        target=TARGET_TRIPLE,
+        target=target_triple,
         asl_spec=asl_spec,
         aslref=aslref,
         model_lock=model_root / 'pto-lock.json',

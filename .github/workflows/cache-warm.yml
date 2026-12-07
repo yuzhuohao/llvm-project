@@ -59,13 +59,14 @@ jobs:
           key: ccache-linux-${{ env.TRACK }}-warm-${{ github.run_id }}
           restore-keys: |
             ccache-linux-${{ env.TRACK }}-
+      - name: resolve versions
+        id: versions
+        run: python3 .github/ci/resolve_versions.py track "$TRACK"
       - name: warm build (toolchain self-check, no gate verdicts)
         env:
-          # 与 resolve_track.sh 的映射保持一致（warm 只需构建参数，无 PR 路由）。
-          # 若 resolve_track.sh 调整配套分支，请同步此处。
-          TCB_BRANCH: ${{ inputs.track == '0.59' && '0.59' || 'main' }}
-          WITH_TARGET: linx64v5-linux-musl
-          CLANG_TRIPLE: linx64v5-unknown-linux-musl
+          TCB_BRANCH: ${{ steps.versions.outputs.tcb-branch }}
+          WITH_TARGET: ${{ steps.versions.outputs.with-target }}
+          CLANG_TRIPLE: ${{ steps.versions.outputs.clang-triple }}
         run: bash .github/ci/build_toolchain.sh
       - name: save warm cache (dated key, rolling by repo quota LRU)
         uses: actions/cache/save@v4

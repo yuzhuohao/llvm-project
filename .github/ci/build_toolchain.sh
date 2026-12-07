@@ -51,6 +51,7 @@ GATE_DIR="$PR_SRC/gate-artifacts"
 TCB=""
 collect_evidence() {
   mkdir -p "$GATE_DIR"
+  cp "$PR_SRC/.github/ci/versions.json" "$GATE_DIR/versions.json"
   if [ -n "$TCB" ] && [ -f "$TCB/source-versions.txt" ]; then
     cp -f "$TCB/source-versions.txt" "$GATE_DIR/"
   fi
@@ -61,16 +62,28 @@ collect_evidence() {
 }
 trap collect_evidence EXIT
 
-# ── ① 克隆构建仓（同名分支优先，跨仓联调，计划 §二.2）──
+# ── ① 选择构建仓（有 SHA 锁时按 SHA 检出，否则保留同名分支联调）──
 TCB_CLONE_REF="$TCB_BRANCH"
-if [ -n "${GITHUB_HEAD_REF:-}" ] \
+PINS=$(python3 "$PR_SRC/.github/ci/resolve_versions.py" pins "$TRACK")
+if [ -n "$PINS" ]; then
+  read -r repo pinned_branch pinned_sha <<< "$PINS"
+  [ "$repo" = linx-toolchain-build ] && [ "$pinned_branch" = "$TCB_BRANCH" ] \
+    || fail "构建仓版本锁与构建线不一致"
+elif [ -n "${GITHUB_HEAD_REF:-}" ] \
    && git ls-remote --exit-code "$TCB_URL" "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
   TCB_CLONE_REF="$GITHUB_HEAD_REF"
   log "跨仓联调：linx-toolchain-build 检出同名分支 ${GITHUB_HEAD_REF}"
 fi
 TCB="$WORK_ROOT/toolchain-build"
 rm -rf "$TCB"
-git clone --depth 1 -b "$TCB_CLONE_REF" "$TCB_URL" "$TCB"
+if [ -n "$PINS" ]; then
+  git init -q "$TCB"
+  git -C "$TCB" fetch --depth 1 "$TCB_URL" "$pinned_sha"
+  git -C "$TCB" checkout -q --detach FETCH_HEAD
+  [ "$(git -C "$TCB" rev-parse HEAD)" = "$pinned_sha" ] || fail "构建仓 SHA 不一致"
+else
+  git clone --depth 1 -b "$TCB_CLONE_REF" "$TCB_URL" "$TCB"
+fi
 cd "$TCB"
 
 # ── ①b 组件仓浅克隆（性能优化）：init-src.sh 默认全量克隆 5 仓（~4.5G，含
@@ -108,8 +121,18 @@ fi
 [ "$injected" = "$PR_SHA" ] || fail "PR 注入校验失败：src/llvm-project=$injected，期望=$PR_SHA"
 log "PR 注入校验通过：src/llvm-project @ $injected"
 
-# ── ③ 4 个配套仓同名分支联编（计划 §二.2）──
-if [ -n "${GITHUB_HEAD_REF:-}" ]; then
+# ── ③ 校验并固定配套仓，或使用同名分支联编 ──
+if [ -n "$PINS" ]; then
+  for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
+    read -r branch sha <<< "$(awk -v repo="$c" '$1 == repo {print $2, $3}' <<< "$PINS")"
+    [ "$(git -C "src/$c" branch --show-current)" = "$branch" ] || fail "$c 配套分支不一致"
+    if [ "$(git -C "src/$c" rev-parse HEAD)" != "$sha" ]; then
+      git -C "src/$c" fetch --depth 1 origin "$sha"
+      git -C "src/$c" checkout -q --detach FETCH_HEAD
+    fi
+    [ "$(git -C "src/$c" rev-parse HEAD)" = "$sha" ] || fail "$c SHA 不一致"
+  done
+elif [ -n "${GITHUB_HEAD_REF:-}" ]; then
   for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
     if git -C "src/$c" ls-remote --exit-code origin "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
       git -C "src/$c" fetch --depth=1 origin "${GITHUB_HEAD_REF}"
