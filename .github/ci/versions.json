@@ -44,7 +44,7 @@
         "musl": {"branch": "0.59", "commit": "798f0fb819154d1484113a3c8011655ca7c26754"},
         "jemalloc": {"branch": "linx", "commit": "4495309cd11cae1a0a2d008c65acd9c410076f06"},
         "linux-linxisa": {"branch": "main", "commit": "aa9e4404588ca06019270530fc95fbf7f7504a68"},
-        "Linx-TileOP-API": {"branch": "0.59", "commit": "b14393eb7b1ce076e27d008b155892d085c0609b"}
+        "Linx-TileOP-API": {"branch": "0.59", "commit": null}
       },
       "supernpubench": {
         "ref": "ops-20261110",

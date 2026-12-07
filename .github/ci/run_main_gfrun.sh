@@ -16,15 +16,23 @@ exec > >(tee "$GATE/gate.log") 2>&1
 elf=$(python3 "$CI_DIR/check_main_gfrun.py" artifact "$BENCH")
 cp "$BENCH/case-manifest.json" "$BENCH/source-versions.txt" "$GATE/"
 model_config=$(python3 "$CI_DIR/resolve_versions.py" model main)
-read -r model_sha model_repo <<< "$model_config"
+read -r model_sha default_model_repo <<< "$model_config"
+model_repo=${GFRUN_MODEL_REPO:-$default_model_repo}
+if [[ ! "$model_repo" =~ ^https://github\.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]; then
+  echo '::error::GFRUN_MODEL_REPO must be a GitHub HTTPS repository URL without credentials'
+  exit 1
+fi
+printf 'track=%s\nllvm_sha=%s\nbench_sha=%s\npackage_sha256=%s\nmodel_sha=%s\nmodel_repo=%s\nelf=%s\npe=1\n' \
+  "$TRACK" "$PR_SHA" "$EXPECTED_BENCH_SHA" "$PACKAGE_SHA" "$model_sha" "$model_repo" "$elf" > "$GATE/provenance.txt"
+sha256sum "$elf" >> "$GATE/provenance.txt"
 model="$WORK/model"
 git init -q "$model"
-GIT_LFS_SKIP_SMUDGE=1 git -C "$model" fetch --depth 1 "$model_repo" "$model_sha"
+if ! GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1 git -C "$model" fetch --depth 1 "$model_repo" "$model_sha"; then
+  echo "::error::Cannot fetch SuperScalarModel commit $model_sha from $model_repo. Check runner read access and that the pinned commit is available. For fork validation, GFRUN_MODEL_REPO may point to a department-approved runner-readable mirror."
+  exit 1
+fi
 GIT_LFS_SKIP_SMUDGE=1 git -C "$model" checkout -q --detach FETCH_HEAD
 [[ $(git -C "$model" rev-parse HEAD) == "$model_sha" ]]
-printf 'track=%s\nllvm_sha=%s\nbench_sha=%s\npackage_sha256=%s\nmodel_sha=%s\nelf=%s\npe=1\n' \
-  "$TRACK" "$PR_SHA" "$EXPECTED_BENCH_SHA" "$PACKAGE_SHA" "$model_sha" "$elf" > "$GATE/provenance.txt"
-sha256sum "$elf" >> "$GATE/provenance.txt"
 
 (cd "$model" && python3 build.py all --build-dir "$WORK/model-build" --target gfrun -G Ninja -j"${CI_MAX_JOBS:-$(nproc)}") \
   2>&1 | tee "$GATE/model-build.log"

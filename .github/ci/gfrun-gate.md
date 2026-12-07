@@ -6,6 +6,8 @@
 
 `main-gate-result` 汇总 pre-check、工具链构建、Bench 编译和 `gfrun-main` 的结果。完成正负向 PR 验收后，在主仓 `dev-llvm15_56` 的规则中要求该汇总检查通过；如果已经要求了 `llvm-lit` 或 `asl-model-joint-gate`，试运行期需要从必过列表移出这两项。
 
+`LinxISA/SuperScalarModel` 是私有仓。个人 fork 的托管 Runner 无法直接读取。部门若提供获准且 Runner 可读的 GitHub 镜像，可在 fork 的 Actions Variables 中设置 `GFRUN_MODEL_REPO` 为不带凭证的 HTTPS 仓库地址；镜像仍须包含 `versions.json` 中锁定的提交。没有可访问的来源时模型检查会明确报错，不会把跳过算作通过。若模型只能从私有仓获取，需由部门提供受信任的执行环境或经批准的只读访问方案。
+
 - lit 是独立的观察任务：PR 默认开启，设 `MAIN_RUN_LIT=false` 可关闭；手动运行用 `run_lit` 选择。报告仍记录失败，失败或跳过不影响主链路。后续与部门成员修复历史问题后，再决定何时恢复必过。
 - ASL 是补充验证：main 默认不跑，可用仓库变量 `ENABLE_MAIN_ASL=true` 开启，不影响汇总。
 

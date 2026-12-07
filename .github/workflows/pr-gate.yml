@@ -344,6 +344,7 @@ jobs:
       PR_SHA: ${{ needs.pre-check.outputs.source-sha }}
       TCB_SHA: ${{ needs.build-toolchain.outputs.tcb-sha }}
       PACKAGE_SHA: ${{ needs.build-toolchain.outputs.package-sha }}
+      GFRUN_MODEL_REPO: ${{ vars.GFRUN_MODEL_REPO }}
     steps:
       - uses: actions/checkout@v4
         with:

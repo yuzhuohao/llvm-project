@@ -10,7 +10,7 @@
 | ASL 模型、规范和解释器 | `common.asl`：与 ASL 模型的锁文件及 bootstrap 版本一起更新 |
 | 镜像名称、标签、基础镜像及 OCaml 依赖 | `common.ci_environment` |
 
-`main` 的构建仓 `commit: null` 表示正式配套 SHA 待确认，临时跟随配置分支，不自动使用 PR 同名分支。待核实的版本见 [gfrun-gate.md](gfrun-gate.md)。`0.59` 使用固定提交。LLVM 本身使用本轮被测提交。
+`main` 的构建仓 `commit: null` 表示跟随 `main` 分支，其 `init-src` 从 `linx` 分支获取 TileOP API，不使用 PR 同名分支。待核实的版本见 [gfrun-gate.md](gfrun-gate.md)。`0.59` 的构建仓、musl、jemalloc、Linux 使用固定提交；TileOP API 的 `commit: null` 表示跟随配置的 `0.59` 分支。`pins` 以 `-` 表示该组件跟随分支。构建产物记录每轮实际 SHA；需要复现时可为 `0.59` 的 TileOP API 填回该 SHA。LLVM 使用本轮被测提交。
 
 `ci-image` 读取同一份配置生成 Docker 构建参数。共享镜像由 `dev-llvm15_56` 发布；发布成功后，ASL 门禁按配置的标签拉取。仓库变量 `CI_IMAGE` 可覆盖拉取地址。GitHub Actions 的 `uses:` 与 Runner 标签仍在工作流中配置。
 
