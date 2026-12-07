@@ -4,7 +4,7 @@
 #   2. OCaml 5.2.1 + dune/menhir/ocamlfind/zarith（与 pto-spec CI pin 一致）
 #   3. ASLRef 解释器（经 asl-model bootstrap，herdtools7 按 bootstrap pin 5873cbb）
 #   4. main 线 pto-spec lock 版规范（3d454919，arch 0.58.7）—— 省去 CI 每次 30 分钟 OCaml 编译
-# 构建推送：.github/workflows/ci-image.yml → ghcr.io/linxisa/llvm-ci:latest
+# 构建推送：.github/workflows/ci-image.yml → ghcr.io/<repository-owner>/llvm-ci
 FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive

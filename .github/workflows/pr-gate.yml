@@ -235,7 +235,14 @@ jobs:
     needs: [pre-check, build-toolchain]
     runs-on: ${{ fromJSON(vars.RUNNER_SIM_HW || '"ubuntu-22.04"') }}
     timeout-minutes: 30
-    container: ${{ vars.CI_IMAGE || 'ghcr.io/linxisa/llvm-ci:latest' }}
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ vars.CI_IMAGE || (github.repository_owner == 'yuzhuohao' && 'ghcr.io/yuzhuohao/llvm-ci:latest' || 'ghcr.io/linxisa/llvm-ci:latest') }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     env:
       ASL_MODEL_SHA: 8dd7dcc48d3b9bd8785ada32ca67fe669914cfff
       TRACK: ${{ needs.pre-check.outputs.track }}
