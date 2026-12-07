@@ -17,6 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       opam libgmp-dev \
     && rm -rf /var/lib/apt/lists/*
 
+# pto-spec 的生成脚本直接使用 Python 3.11+ 的 tomllib。
+RUN python3 -c 'import sys, tomllib; print(sys.version)'
+
 # ── OCaml + ASLRef 依赖 ──
 ARG OCAML
 ARG DUNE
