@@ -11,7 +11,12 @@ fail() { printf '::error::%s\n' "$*"; exit 1; }
 
 GCF="clang/tools/clang-format/git-clang-format"
 [ -f "$GCF" ] || fail "未找到 $GCF（仓内自带脚本缺失）"
-command -v clang-format >/dev/null 2>&1 || fail "clang-format 未安装"
+FORMATTER_ARGS=()
+if [ -n "${CLANG_FORMAT_BINARY:-}" ]; then
+  FORMATTER_ARGS=(--binary "$CLANG_FORMAT_BINARY")
+fi
+command -v "${CLANG_FORMAT_BINARY:-clang-format}" >/dev/null 2>&1 \
+  || fail "${CLANG_FORMAT_BINARY:-clang-format} 未安装"
 
 # ① 定位格式检查基线 commit
 BASE=""
@@ -37,7 +42,7 @@ echo "[format] baseline = $BASE"
 
 # ② 增量格式 diff（--style=file 读取仓根 .clang-format）
 status=0
-out="$(python3 "$GCF" --diff --style=file "$BASE" -- 2>&1)" || status=$?
+out="$(python3 "$GCF" "${FORMATTER_ARGS[@]}" --diff --style=file "$BASE" -- 2>&1)" || status=$?
 printf '%s\n' "$out"
 if [ "$status" -gt 1 ]; then fail "git-clang-format 执行失败（退出码 $status）"; fi
 

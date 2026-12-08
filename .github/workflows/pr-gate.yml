@@ -3,6 +3,8 @@ name: pr-gate
 # LinxISA/llvm-project PR 门禁（双构建线）——设计与验收标准见《门禁计划.md》
 # 触发：向 dev-llvm15_56 / 0.59 发起或更新 PR；或 workflow_dispatch 手动调参触发。
 # 配套版本配置：.github/ci/versions.json
+# main 仓内 PR 预检用 GitHub-hosted Runner；其余 main 门禁任务用自有 Runner。
+# fork PR、0.59 任务和手动任务继续使用托管 Runner。
 
 on:
   pull_request:
@@ -40,7 +42,7 @@ jobs:
   # ─────────────────────────────────────────────────────────
   pre-check:
     name: pre-check
-    runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-22.04"') }}
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
     outputs:
       track: ${{ steps.track.outputs.track }}
@@ -99,7 +101,7 @@ jobs:
   build-toolchain:
     name: build-toolchain
     needs: pre-check
-    runs-on: ${{ fromJSON(vars.RUNNER_BUILD || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON((github.repository == 'yuzhuohao/llvm-project' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'dev-llvm15_56') && '["self-hosted","linux","x64","llvm-gate"]' || '"ubuntu-22.04"') }}
     timeout-minutes: 300
     outputs:
       tcb-sha: ${{ steps.build.outputs.tcb-sha }}
@@ -117,18 +119,24 @@ jobs:
           ref: ${{ needs.pre-check.outputs.source-sha }}
           persist-credentials: false
       - name: free disk space (github-hosted only)
+        if: runner.environment == 'github-hosted'
         run: bash .github/ci/free_disk_space.sh
       - name: install host build deps
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build ccache lld autoconf m4 pkg-config rsync
       - name: restore ccache (nightly cache-warm baseline; PRs do not save)
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/../ci-work/ccache
           key: ccache-linux-${{ env.TRACK }}-${{ github.sha }}
           restore-keys: |
             ccache-linux-${{ env.TRACK }}-
+      - name: prepare isolated server build
+        if: runner.environment == 'self-hosted'
+        run: bash .github/ci/prepare_pr_server.sh
       - name: build toolchain + self-check
         id: build
         run: bash .github/ci/build_toolchain.sh
@@ -157,7 +165,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && inputs.run_lit) ||
       (github.event_name == 'pull_request' && vars.MAIN_RUN_LIT != 'false')
     continue-on-error: ${{ needs.pre-check.outputs.track == 'main' }}
-    runs-on: ${{ fromJSON(vars.RUNNER_BUILD || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON((github.repository == 'yuzhuohao/llvm-project' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'dev-llvm15_56') && '["self-hosted","linux","x64","llvm-gate"]' || '"ubuntu-22.04"') }}
     timeout-minutes: 120
     env:
       TRACK: ${{ needs.pre-check.outputs.track }}
@@ -174,18 +182,24 @@ jobs:
           ref: ${{ needs.pre-check.outputs.source-sha }}
           persist-credentials: false
       - name: free disk space (github-hosted only)
+        if: runner.environment == 'github-hosted'
         run: bash .github/ci/free_disk_space.sh
       - name: install host build deps
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build ccache lld rsync
       - name: restore baseline ccache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/../ci-work/ccache
           key: ccache-linux-${{ env.TRACK }}-${{ github.sha }}
           restore-keys: |
             ccache-linux-${{ env.TRACK }}-
+      - name: prepare isolated server build
+        if: runner.environment == 'self-hosted'
+        run: bash .github/ci/prepare_pr_server.sh
       - name: rebuild LLVM build tree (ccache) + run llvm-lit gate
         run: bash .github/ci/run_lit.sh
       - name: upload lit report
@@ -204,7 +218,7 @@ jobs:
   supernpubench-compile-gate:
     name: supernpubench-compile-gate
     needs: [pre-check, build-toolchain]
-    runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON((github.repository == 'yuzhuohao/llvm-project' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'dev-llvm15_56') && '["self-hosted","linux","x64","llvm-gate"]' || '"ubuntu-22.04"') }}
     timeout-minutes: 45
     env:
       TRACK: ${{ needs.pre-check.outputs.track }}
@@ -249,7 +263,7 @@ jobs:
     needs: [pre-check, build-toolchain]
     if: needs.pre-check.outputs.track != 'main' || vars.ENABLE_MAIN_ASL == 'true'
     continue-on-error: ${{ needs.pre-check.outputs.track == 'main' }}
-    runs-on: ${{ fromJSON(vars.RUNNER_SIM_HW || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON((github.repository == 'yuzhuohao/llvm-project' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'dev-llvm15_56') && '["self-hosted","linux","x64","llvm-gate"]' || '"ubuntu-22.04"') }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -335,7 +349,7 @@ jobs:
     name: gfrun-main
     if: needs.pre-check.outputs.track == 'main'
     needs: [pre-check, build-toolchain, supernpubench-compile-gate]
-    runs-on: ${{ fromJSON(vars.RUNNER_LIGHT || '"ubuntu-24.04"') }}
+    runs-on: ${{ fromJSON((github.repository == 'yuzhuohao/llvm-project' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'dev-llvm15_56') && '["self-hosted","linux","x64","llvm-gate"]' || '"ubuntu-24.04"') }}
     timeout-minutes: 30
     env:
       TRACK: ${{ needs.pre-check.outputs.track }}
@@ -356,6 +370,7 @@ jobs:
           name: bench-evidence-main
           path: bench-dl
       - name: install model build dependencies
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build libelf-dev python3-toml
@@ -377,7 +392,7 @@ jobs:
     if: >-
       always() && (github.base_ref == 'dev-llvm15_56' ||
       (github.event_name == 'workflow_dispatch' && inputs.track == 'main'))
-    runs-on: ubuntu-22.04
+    runs-on: ${{ fromJSON((github.repository == 'yuzhuohao/llvm-project' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'dev-llvm15_56') && '["self-hosted","linux","x64","llvm-gate"]' || '"ubuntu-22.04"') }}
     timeout-minutes: 5
     env:
       PRE_CHECK: ${{ needs.pre-check.result }}

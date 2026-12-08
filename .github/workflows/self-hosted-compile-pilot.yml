@@ -1,0 +1,47 @@
+name: Self-hosted compile pilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Build track (checks out the corresponding target branch)
+        type: choice
+        options: [main, '0.59']
+        default: main
+        required: true
+      run_lit:
+        description: Also rebuild and run non-blocking llvm-lit
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Self-hosted compile result
+    # Restrict this entry point to the default branch and the two target refs.
+    if: github.repository == 'yuzhuohao/llvm-project' && github.ref == 'refs/heads/dev-llvm15_56'
+    runs-on: [self-hosted, linux, x64, llvm-gate]
+    timeout-minutes: 360
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - name: Checkout gate scripts
+        uses: actions/checkout@v4
+        with:
+          path: gate-driver
+          sparse-checkout: .github/ci
+          persist-credentials: false
+      - name: Checkout LLVM target branch
+        uses: actions/checkout@v4
+        with:
+          path: gate-source
+          ref: ${{ inputs.track == 'main' && github.sha || 'refs/heads/0.59' }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Run compile gate on the server
+        env:
+          TRACK: ${{ inputs.track }}
+          RUN_LIT: ${{ inputs.run_lit }}
+        run: bash gate-driver/.github/ci/run_server_compile_gate.sh "$TRACK" "$GITHUB_WORKSPACE/gate-source" "$RUN_LIT"
