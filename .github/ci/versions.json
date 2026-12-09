@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "common": {
+    "superscalar_model": {
+      "repository": "https://github.com/LinxISA/SuperScalarModel.git",
+      "commit": "b59d572db5cd94163a61f91db758d53c882a39ca"
+    },
+    "asl": {
+      "model_commit": "8dd7dcc48d3b9bd8785ada32ca67fe669914cfff",
+      "spec_commit": "3d454919fb284e1cf07cab9ec00974cf17b87456",
+      "aslref_commit": "5873cbb69312d92b4b97131cff840ec621b12ddf",
+      "architecture_version": "0.58.7"
+    },
+    "ci_environment": {
+      "base_image": "ubuntu:24.04",
+      "image_name": "llvm-ci",
+      "image_tag": "latest",
+      "ocaml": "5.2.1",
+      "dune": "3.21.1",
+      "menhir": "20250912",
+      "ocamlfind": "1.9.8",
+      "zarith": "1.14"
+    },
+    "with_target": "linx64v5-linux-musl",
+    "clang_triple": "linx64v5-unknown-linux-musl"
+  },
+  "tracks": {
+    "main": {
+      "toolchain_build": {"branch": "main", "commit": null},
+      "components": {},
+      "superscalar_model": {"commit": "923b5b27447c9603d3f4bb545c9da56ae81f4e3d"},
+      "supernpubench": {
+        "ref": "ops-20261030",
+        "commit": "92ecf231270dcfdbca975580d9644c7e68eb0ed6"
+      },
+      "note_check": "bypass"
+    },
+    "0.59": {
+      "toolchain_build": {
+        "branch": "0.59",
+        "commit": "0c073e6b20f64a900483ab575dea93bd5236e467"
+      },
+      "components": {
+        "musl": {"branch": "0.59", "commit": "798f0fb819154d1484113a3c8011655ca7c26754"},
+        "jemalloc": {"branch": "linx", "commit": "4495309cd11cae1a0a2d008c65acd9c410076f06"},
+        "linux-linxisa": {"branch": "main", "commit": "aa9e4404588ca06019270530fc95fbf7f7504a68"},
+        "Linx-TileOP-API": {"branch": "0.59", "commit": null}
+      },
+      "supernpubench": {
+        "ref": "ops-20261110",
+        "commit": "52182c787a236196a4bd94d3395833b04b71822f"
+      },
+      "note_check": "bypass"
+    }
+  }
+}

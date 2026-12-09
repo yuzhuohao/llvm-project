@@ -1,0 +1,92 @@
+name: ci-image
+
+# 构建门禁统一执行环境镜像并推送 ghcr.io（门禁计划 §三 风险4 / §六.1 容器化）
+# 镜像内容：宿主构建工具 + OCaml 5.2.1 + ASLRef 解释器 + main 线 lock 版 pto-spec.asl
+# 两条构建线共用镜像，由 dev-llvm15_56 自动发布，也可手动触发。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev-llvm15_56]
+    paths:
+      - .github/ci/versions.json
+      - .github/ci/resolve_versions.py
+      - .github/ci/Dockerfile.ci
+      - .github/workflows/ci-image.yml
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-image
+  cancel-in-progress: true
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve versions
+        id: versions
+        run: python3 .github/ci/resolve_versions.py image
+      - name: Resolve image name
+        id: image
+        env:
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_NAME: ${{ steps.versions.outputs.image-name }}
+        run: echo "name=ghcr.io/${OWNER,,}/$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: login to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: build & push image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .github/ci/Dockerfile.ci
+          push: true
+          build-args: |
+            BASE_IMAGE=${{ steps.versions.outputs.base-image }}
+            ASL_MODEL_SHA=${{ steps.versions.outputs.asl-model-sha }}
+            PTO_SPEC_MAIN_SHA=${{ steps.versions.outputs.pto-spec-sha }}
+            ASLREF_SHA=${{ steps.versions.outputs.aslref-sha }}
+            OCAML=${{ steps.versions.outputs.ocaml }}
+            DUNE=${{ steps.versions.outputs.dune }}
+            MENHIR=${{ steps.versions.outputs.menhir }}
+            OCAMLFIND=${{ steps.versions.outputs.ocamlfind }}
+            ZARITH=${{ steps.versions.outputs.zarith }}
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ steps.versions.outputs.image-tag }}
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  verify-pull:
+    needs: build-and-push
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    container:
+      image: ${{ needs.build-and-push.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Verify the published ASL environment
+        run: |
+          test -s "$PTO_SPEC_MAIN"
+          "$ASLREF" --version
