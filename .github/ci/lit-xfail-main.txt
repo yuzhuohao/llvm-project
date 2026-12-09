@@ -1,0 +1,95 @@
+# main 线（dev-llvm15_56）llvm-lit 既有失败基线：84 项 FAIL + 1 项 UNRESOLVED
+# 更正（2026-12-03）：初版 42 项名单漏采了第 4 个套件 clang/test/LinxV5（该目录
+#       dev-llvm15_56 与 0.59 均存在，非 0.59 独有；初版基线采集时被 find 输出截断误导）。
+#       本次由 Job 2 拆分本地 E2E 实测（run_lit.sh 全 4 套件输出）--regen 修正。
+# 套件：llvm/test/CodeGen/LinxV5 + llvm/test/MC/LinxV5 + lld/test/LinxV5 + clang/test/LinxV5。
+# 分布：llvm 三套件 42 项（FileCheck 期望漂移）+ clang/LinxV5 42 项
+#       （.cpp 端到端用例，如 CUBE descriptor capacity 等后端诊断，抽样实证为确定性既有漂移）。
+# 判据：门禁只拦截“新增失败”（零新增）；名单中失败的消失只打 warning 提示更新本名单。
+# 格式：旧条目为 FAIL 的测试路径；显式条目为“状态<TAB>套件 :: 路径”。
+CodeGen/LinxV5/Block-C/Constant-reg-opt.ll
+CodeGen/LinxV5/Block-C/Cus-Template.ll
+CodeGen/LinxV5/Block-C/Long_vector_datatype.ll
+CodeGen/LinxV5/Block-C/LoopRegExtension.c
+CodeGen/LinxV5/Block-C/RIORegExtension.c
+CodeGen/LinxV5/Block-C/TemplateBlock.ll
+CodeGen/LinxV5/Block-C/blk_acccvt.ll
+CodeGen/LinxV5/Block-C/branch.ll
+CodeGen/LinxV5/Block-C/matmul.ll
+CodeGen/LinxV5/Block-C/mul_error.c
+CodeGen/LinxV5/Block-C/simt-break-continue.ll
+CodeGen/LinxV5/Block-C/simt-forced-then-spill.ll
+CodeGen/LinxV5/Block-C/simt-if-break-mask-restore.ll
+CodeGen/LinxV5/Block-C/simt-merge-cf-psel-order.ll
+CodeGen/LinxV5/Block-C/simt-spill-placement-boundary.ll
+CodeGen/LinxV5/Block-C/simt-spill-save-restore-p.ll
+CodeGen/LinxV5/Block-C/simt_spill_reload.ll
+CodeGen/LinxV5/Block-C/single-edge.ll
+CodeGen/LinxV5/Block-C/stack-tload-tstore.ll
+CodeGen/LinxV5/SIMTISel/intrinsic.ll
+CodeGen/LinxV5/SIMTISel/regclass.ll
+CodeGen/LinxV5/element-predication-freeze.ll
+CodeGen/LinxV5/element-predication-typed-view.ll
+CodeGen/LinxV5/element-tile-f32-complements.ll
+CodeGen/LinxV5/elementwise-funnel-shift-typed.ll
+CodeGen/LinxV5/elementwise-mask-cube-matmul.ll
+CodeGen/LinxV5/elementwise-mask-tadd.ll
+CodeGen/LinxV5/elementwise-mask-tsub.ll
+CodeGen/LinxV5/issue-60-treg-liveout-sync-conflict.ll
+CodeGen/LinxV5/reuse.ll
+CodeGen/LinxV5/tile-copy-descriptor-invalid.ll
+CodeGen/LinxV5/tile-spill-raw-full-lowering.mir
+CodeGen/LinxV5/v5-matmul-local-tile-result.ll
+CodeGen/LinxV5/v5-matmul-tilesize-encode.ll
+CodeGen/LinxV5/v5-matrix-postprocess.ll
+CodeGen/LinxV5/v5-omit-redundant-fallthrough-bstart.ll
+CodeGen/LinxV5/v5-shared-gmov.ll
+CodeGen/LinxV5/v5-tsort-inline-asm.ll
+LinxV5/blk-func-reorder.cpp
+LinxV5/blk-func.cpp
+LinxV5/blk_builtin_call.cpp
+LinxV5/blk_mcall_0d0u.cpp
+LinxV5/blk_tload_tstore.cpp
+LinxV5/blkc-dual-output.cpp
+LinxV5/blkc-out.cpp
+LinxV5/blkc-struct-tile.cpp
+LinxV5/blkc_kernel_call.cpp
+LinxV5/blkv-get-tile-ptr.cpp
+LinxV5/blkv-no-builtins.cpp
+LinxV5/elementwise-atomic-if-c11-output.c
+LinxV5/elementwise-atomic-if-c11-standard-order.c
+LinxV5/elementwise-atomic-if-c11-standard-signed.c
+LinxV5/elementwise-atomic-if-c11-standard.c
+LinxV5/elementwise-atomic-if-c11.c
+LinxV5/elementwise-atomic-if-rejections.cpp
+LinxV5/elementwise-mask-tadd-sema.cpp
+LinxV5/elementwise-mask-tadd.cpp
+LinxV5/elementwise-mask-tsub-sema.cpp
+LinxV5/elementwise-mask-tsub.cpp
+LinxV5/elementwise-scalar-if-diagnostic.cpp
+LinxV5/elementwise-scalar-if-predicates.cpp
+LinxV5/elementwise-scalar-if.cpp
+LinxV5/elementwise-scalar-tadd.cpp
+LinxV5/inlineasm-corrects.cpp
+LinxV5/inlineasm-errors.cpp
+LinxV5/linx-Cus-Template.cpp
+LinxV5/linx-inlineasm-error.cpp
+LinxV5/linx-tile-call-1d3u.cpp
+LinxV5/linx-tile-call.cpp
+LinxV5/linx-tile-diag-err.cpp
+LinxV5/linx-tile-ref.cpp
+LinxV5/linx-tma-gather-scatter-mask.cpp
+LinxV5/linx-vmcall-kernel.cpp
+LinxV5/pto-element-expression-rejections.cpp
+LinxV5/pto-element-funnel-shift.cpp
+LinxV5/pto-element-gather-rejections.cpp
+LinxV5/pto-element-generic-f32-memory.cpp
+LinxV5/pto-element-generic-i64-memory.cpp
+LinxV5/pto-element-merged-unit-induction.cpp
+LinxV5/tile-cube-cross-call-spill-transport.cpp
+MC/LinxV5/CUBE_Mamulb-asm-operands.s
+MC/LinxV5/MTC_Tloadstore-asm-operands.s
+MC/LinxV5/mcall_pseudo-asm-operands.s
+MC/LinxV5/vcall_pseudo-asm-operands.s
+# 临时放行：FileCheck 前缀 UNSUPPORTED 与 lit 指令同名；用例修复后移除此项。
+UNRESOLVED	Clang :: LinxV5/elementwise-if-unsupported-ops.cpp

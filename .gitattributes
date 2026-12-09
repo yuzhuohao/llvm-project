@@ -1,0 +1,7 @@
+# 门禁 CI 资产必须保持 LF（CRLF 会导致 Linux Runner 上 bash/python/Docker 解析失败）。
+# 本文件合并到 LinxISA/llvm-project 仓库根（若已有 .gitattributes 则追加规则）。
+*.sh          text eol=lf
+*.py          text eol=lf
+*.yml         text eol=lf
+*.txt         text eol=lf
+Dockerfile.ci text eol=lf

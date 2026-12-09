@@ -1,0 +1,21 @@
+name: Self-hosted Runner Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: [self-hosted, linux, x64, llvm-gate]
+    timeout-minutes: 5
+
+    steps:
+      - name: Check runner environment
+        run: |
+          whoami
+          nproc
+          cmake --version
+          ninja --version
+          git --version
