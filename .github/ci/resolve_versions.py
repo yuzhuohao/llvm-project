@@ -50,8 +50,8 @@ def load():
         value(build, 'branch')
         components = track['components']
         if name == 'main' and build['commit'] is None:
-            if components:
-                raise ValueError('branch-following main cannot declare pinned components')
+            if not set(components).issubset(COMPONENTS):
+                raise ValueError('main: unknown component pin')
         else:
             commit(build)
             if set(components) != set(COMPONENTS):
@@ -110,8 +110,9 @@ def main():
     build = track['toolchain_build']
     if args.mode == 'pins':
         if build['commit'] is not None:
-            for name, pin in {'linx-toolchain-build': build, **track['components']}.items():
-                print(name, pin['branch'], pin['commit'] or '-')
+            print('linx-toolchain-build', build['branch'], build['commit'])
+        for name, pin in track['components'].items():
+            print(name, pin['branch'], pin['commit'] or '-')
         return
     owner = os.environ.get('GITHUB_REPOSITORY_OWNER', '').lower()
     registry_owner = 'yuzhuohao' if owner == 'yuzhuohao' else 'linxisa'

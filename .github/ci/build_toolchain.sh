@@ -65,9 +65,10 @@ trap collect_evidence EXIT
 # ── ① 选择构建仓（main 使用配置分支或 SHA，不自动联调）──
 TCB_CLONE_REF="$TCB_BRANCH"
 PINS=$(python3 "$PR_SRC/.github/ci/resolve_versions.py" pins "$TRACK")
-if [ -n "$PINS" ]; then
-  read -r repo pinned_branch pinned_sha <<< "$PINS"
-  [ "$repo" = linx-toolchain-build ] && [ "$pinned_branch" = "$TCB_BRANCH" ] \
+TCB_PIN=$(awk '$1 == "linx-toolchain-build" {print $2, $3}' <<< "$PINS")
+if [ -n "$TCB_PIN" ]; then
+  read -r pinned_branch pinned_sha <<< "$TCB_PIN"
+  [ "$pinned_branch" = "$TCB_BRANCH" ] \
     || fail "构建仓版本锁与构建线不一致"
 elif [ "$TRACK" != main ] && [ -n "${GITHUB_HEAD_REF:-}" ] \
    && git ls-remote --exit-code "$TCB_URL" "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
@@ -76,7 +77,7 @@ elif [ "$TRACK" != main ] && [ -n "${GITHUB_HEAD_REF:-}" ] \
 fi
 TCB="$WORK_ROOT/toolchain-build"
 rm -rf "$TCB"
-if [ -n "$PINS" ]; then
+if [ -n "$TCB_PIN" ]; then
   git init -q "$TCB"
   git -C "$TCB" fetch --depth 1 "$TCB_URL" "$pinned_sha"
   git -C "$TCB" checkout -q --detach FETCH_HEAD
@@ -122,9 +123,9 @@ fi
 log "PR 注入校验通过：src/llvm-project @ $injected"
 
 # ── ③ 校验固定配套仓；0.59 TileOP API 跟随配置分支 ──
-if [ -n "$PINS" ]; then
-  for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
-    read -r branch sha <<< "$(awk -v repo="$c" '$1 == repo {print $2, $3}' <<< "$PINS")"
+for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
+  read -r branch sha <<< "$(awk -v repo="$c" '$1 == repo {print $2, $3}' <<< "$PINS")"
+  if [ -n "$sha" ]; then
     [ "$(git -C "src/$c" branch --show-current)" = "$branch" ] || fail "$c 配套分支不一致"
     if [ "$sha" = - ]; then
       # init-src has just cloned the configured branch. Keep that snapshot for this run.
@@ -136,16 +137,14 @@ if [ -n "$PINS" ]; then
       git -C "src/$c" checkout -q --detach FETCH_HEAD
     fi
     [ "$(git -C "src/$c" rev-parse HEAD)" = "$sha" ] || fail "$c SHA 不一致"
-  done
-elif [ "$TRACK" != main ] && [ -n "${GITHUB_HEAD_REF:-}" ]; then
-  for c in musl jemalloc linux-linxisa Linx-TileOP-API; do
+  elif [ -z "$TCB_PIN" ] && [ "$TRACK" != main ] && [ -n "${GITHUB_HEAD_REF:-}" ]; then
     if git -C "src/$c" ls-remote --exit-code origin "refs/heads/${GITHUB_HEAD_REF}" >/dev/null 2>&1; then
       git -C "src/$c" fetch --depth=1 origin "${GITHUB_HEAD_REF}"
       git -C "src/$c" checkout -q FETCH_HEAD
       log "跨仓联调：$c @ 同名分支 ${GITHUB_HEAD_REF}（$(git -C "src/$c" rev-parse HEAD)）"
     fi
-  done
-fi
+  fi
+done
 
 # ── ④ 6 仓版本快照（Artifact 留证，复现凭据，RUNBOOK §1.3）──
 {

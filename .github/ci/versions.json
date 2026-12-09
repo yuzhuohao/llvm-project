@@ -27,7 +27,9 @@
   "tracks": {
     "main": {
       "toolchain_build": {"branch": "main", "commit": null},
-      "components": {},
+      "components": {
+        "musl": {"branch": "linx", "commit": "fe6cef34984e9af9d5779213c4180f39d2ba9fab"}
+      },
       "superscalar_model": {"commit": "923b5b27447c9603d3f4bb545c9da56ae81f4e3d"},
       "supernpubench": {
         "ref": "ops-20261030",
