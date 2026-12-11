@@ -38,7 +38,7 @@ cl::opt<bool> EnableClockHandSched("linxv5-enable-clock-hand-sched",
                                    cl::init(false));
 
 extern "C" LLVM_EXTERNAL_VISIBILITY void LLVMInitializeLinxV5Target() {
-  RegisterTargetMachine<LinxV5TargetMachine> V4(getTheLinx64V5Target());
+  RegisterTargetMachine<LinxV5TargetMachine>    V4( getTheLinx64V5Target() );
   RegisterTargetMachine<LinxV5TargetMachine> BE(getTheLinx64V5beTarget());
   auto *PR = PassRegistry::getPassRegistry();
   initializeLinxV5CanonicalizeBlockPass(*PR);
