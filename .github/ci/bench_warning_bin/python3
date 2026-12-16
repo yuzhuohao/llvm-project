@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Bench calls these two Python scripts from its make recipes and batch driver.
+# Keep the original diagnostics but let compile/link failures propagate normally.
+case "${1##*/}" in
+  dump_elf.py|report_fixp.py)
+    if "$BENCH_REAL_PYTHON" "$@"; then
+      exit 0
+    else
+      status=$?
+    fi
+    printf '::warning::[disassembly] %s exited %s (%s)\n' "${1##*/}" "$status" "$*" >> "$BENCH_DISASSEMBLY_WARNINGS"
+    ;;
+  *) exec "$BENCH_REAL_PYTHON" "$@" ;;
+esac
